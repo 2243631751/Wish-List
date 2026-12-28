@@ -1,22 +1,25 @@
 {
   "name": "wish-list",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Wish List · 只选一个的愿望裁决所 — a local-first, bilingual (中文 / English) wish decision toy that scores, ranks, and explains your wishes 0–10 with psychology, behavioural economics, and a pinch of fate.",
+  "description": "Wish List · 愿望取舍账簿 — a local-first, bilingual (中文 / English) trade-off ledger that turns wish-list paralysis into real costs: money, hours, energy, what remains, and what you give up. No fake scores, no rankings.",
   "keywords": [
     "wish-list",
     "decision-making",
+    "opportunity-cost",
+    "trade-offs",
+    "decision-journal",
     "behavioral-economics",
-    "psychology",
     "i18n",
     "local-first",
-    "vanilla-js"
+    "vanilla-js",
+    "zero-dependency"
   ],
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check src/app.js && node --check src/scoring.js && node --check src/copy.js && node --check src/i18n.js && node --check src/hexagram.js && node --check src/poster.js && node --check src/format.js && node --check src/sample-data.js && node --check src/storage.js && node --check server.mjs"
+    "check": "node --check src/app.js && node --check src/ledger.js && node --check src/copy.js && node --check src/i18n.js && node --check src/poster.js && node --check src/format.js && node --check src/sample-data.js && node --check src/storage.js && node --check server.mjs"
   },
   "license": "MIT"
 }
