@@ -1,7 +1,8 @@
-import { normalizeScenario, normalizeWish } from './scoring.js';
+import { normalizeResources, normalizeWish } from './ledger.js';
 import { createInitialState } from './sample-data.js';
 
-const STORAGE_KEY = 'wish-list:v1';
+const STORAGE_KEY = 'wish-list:v2';
+const LEGACY_KEY = 'wish-list:v1';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -23,30 +24,83 @@ function normalizeDecision(raw, wishes) {
   if (!wishes.some((w) => w.id === raw.wishId)) return null;
   return {
     wishId: String(raw.wishId),
-    title: String(raw.title || ''),
-    score: Number(raw.score) || 0,
+    reason: String(raw.reason || '').trim().slice(0, 160),
     lockedAt: raw.lockedAt || new Date().toISOString(),
   };
 }
 
+function normalizeCompare(rawCompare, wishes, useDefault = true) {
+  const valid = new Set(wishes.map((w) => w.id));
+  if (!Array.isArray(rawCompare)) {
+    return useDefault ? wishes.slice(0, 2).map((w) => w.id) : [];
+  }
+  const list = [];
+  for (const id of rawCompare) {
+    const value = String(id || '');
+    if (valid.has(value) && !list.includes(value)) list.push(value);
+    if (list.length === 2) break;
+  }
+  return list;
+}
+
+function migrateLegacy(data, lang) {
+  const wishes = (Array.isArray(data.wishes) ? data.wishes : []).map((w) =>
+    normalizeWish({
+      ...w,
+      money: w.money ?? w.price,
+      hours: w.hours ?? 4,
+      energy: w.energy ?? 3,
+      need: w.need ?? '',
+    }),
+  );
+  return {
+    resources: normalizeResources({
+      budget: data.scenario?.budget,
+      hours: 40,
+      energy: 10,
+    }),
+    wishes,
+    compare: wishes.slice(0, 2).map((w) => w.id),
+    decision: normalizeDecision(data.decision, wishes),
+    lang: data.lang === 'en' ? 'en' : lang,
+  };
+}
+
 export function loadState() {
-  const fallback = createInitialState(detectInitialLang());
+  const initialLang = detectInitialLang();
+  const fallback = createInitialState(initialLang);
   try {
     if (typeof localStorage === 'undefined') return { ...fallback, persisted: false };
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...fallback, persisted: true };
-    const data = JSON.parse(raw);
-    if (!data || data.version !== 1 || !Array.isArray(data.wishes)) {
-      return { ...fallback, persisted: true };
+
+    const rawV2 = localStorage.getItem(STORAGE_KEY);
+    if (rawV2) {
+      const data = JSON.parse(rawV2);
+      if (!data || data.version !== 2 || !Array.isArray(data.wishes)) {
+        return { ...fallback, persisted: true };
+      }
+      const wishes = data.wishes.map((w) => normalizeWish(w));
+      return {
+        resources: normalizeResources(data.resources),
+        wishes,
+        compare: normalizeCompare(data.compare, wishes, true),
+        decision: normalizeDecision(data.decision, wishes),
+        lang: data.lang === 'en' ? 'en' : 'zh',
+        persisted: true,
+      };
     }
-    const wishes = data.wishes.map((w) => normalizeWish(w));
-    return {
-      scenario: normalizeScenario(data.scenario),
-      wishes,
-      decision: normalizeDecision(data.decision, wishes),
-      lang: data.lang === 'en' ? 'en' : 'zh',
-      persisted: true,
-    };
+
+    const rawV1 = localStorage.getItem(LEGACY_KEY);
+    if (rawV1) {
+      const legacy = JSON.parse(rawV1);
+      if (legacy && legacy.version === 1 && Array.isArray(legacy.wishes)) {
+        return {
+          ...migrateLegacy(legacy, initialLang),
+          persisted: true,
+        };
+      }
+    }
+
+    return { ...fallback, persisted: true };
   } catch {
     return { ...fallback, persisted: false };
   }
@@ -58,9 +112,10 @@ export function saveState(state) {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 1,
-        scenario: state.scenario,
+        version: 2,
+        resources: normalizeResources(state.resources),
         wishes: state.wishes,
+        compare: Array.isArray(state.compare) ? state.compare.slice(0, 2) : [],
         decision: state.decision || null,
         lang: state.lang === 'en' ? 'en' : 'zh',
       }),

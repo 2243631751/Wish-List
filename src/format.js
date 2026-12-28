@@ -3,6 +3,11 @@ export function fmtMoney(value, lang = 'zh') {
   return new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'zh-CN').format(n);
 }
 
+export function fmtSignedMoney(value, lang = 'zh') {
+  const n = Math.round(Number(value) || 0);
+  return `${n < 0 ? '-' : ''}¥${fmtMoney(Math.abs(n), lang)}`;
+}
+
 export function fmtPct(value, lang = 'zh') {
   if (value === null || value === undefined || !Number.isFinite(value)) return lang === 'en' ? 'Over budget' : '超预算';
   return `${Math.round(value * 100)}%`;

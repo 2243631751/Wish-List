@@ -1,28 +1,17 @@
-import { normalizeWish } from './scoring.js';
+import { normalizeResources, normalizeWish } from './ledger.js';
+import {
+  SAMPLE_TITLES_EN,
+  SAMPLE_NEEDS_EN,
+  displayWishTitle,
+  displayWishNeed,
+} from './copy.js';
 
-/** English titles for the built-in demo wishes (user-written wishes are never translated) */
-export const SAMPLE_TITLES_EN = {
-  'sample-photography': 'Take an advanced photography course',
-  'sample-camping': 'A weekend camping trip with friends',
-  'sample-chair': 'Upgrade to an ergonomic chair',
-  'sample-laptop': 'Get a new laptop',
-  'sample-aurora': 'See the northern lights in Iceland',
-};
+export { SAMPLE_TITLES_EN, SAMPLE_NEEDS_EN, displayWishTitle, displayWishNeed };
 
-export function displayWishTitle(wish, lang = 'zh') {
-  if (lang === 'en' && wish && wish.sample && SAMPLE_TITLES_EN[wish.id]) {
-    return SAMPLE_TITLES_EN[wish.id];
-  }
-  return wish?.title || '';
-}
-
-export const defaultScenario = {
+export const defaultResources = {
   budget: 8000,
-  energy: 6,
-  priority: 'growth',
-  opportunity: 'once',
-  mystic: false,
-  mysticNonce: 0,
+  hours: 40,
+  energy: 10,
 };
 
 export const sampleWishes = [
@@ -30,12 +19,10 @@ export const sampleWishes = [
     id: 'sample-photography',
     title: '报一门摄影进阶课',
     category: 'growth',
-    price: 2200,
-    joy: 8,
-    lasting: 9,
-    ease: 7,
-    alignment: 10,
-    expiring: 'dated',
+    money: 2200,
+    hours: 24,
+    energy: 3,
+    need: '把随手拍变成拿得出手的作品',
     createdAt: '2026-12-01T09:00:00.000Z',
     sample: true,
   },
@@ -43,12 +30,10 @@ export const sampleWishes = [
     id: 'sample-camping',
     title: '和好友来一次周末露营',
     category: 'relation',
-    price: 1800,
-    joy: 9,
-    lasting: 9,
-    ease: 6,
-    alignment: 8,
-    expiring: 'open',
+    money: 1800,
+    hours: 18,
+    energy: 2,
+    need: '和好友有一段不赶时间的共同回忆',
     createdAt: '2026-12-02T09:00:00.000Z',
     sample: true,
   },
@@ -56,12 +41,10 @@ export const sampleWishes = [
     id: 'sample-chair',
     title: '换一把人体工学椅',
     category: 'item',
-    price: 2599,
-    joy: 7,
-    lasting: 8,
-    ease: 9,
-    alignment: 8,
-    expiring: 'open',
+    money: 2599,
+    hours: 1,
+    energy: 1,
+    need: '每天久坐，腰背能舒服一点',
     createdAt: '2026-12-03T09:00:00.000Z',
     sample: true,
   },
@@ -69,12 +52,10 @@ export const sampleWishes = [
     id: 'sample-laptop',
     title: '换一台新笔记本',
     category: 'item',
-    price: 6999,
-    joy: 8,
-    lasting: 7,
-    ease: 9,
-    alignment: 8,
-    expiring: 'dated',
+    money: 6999,
+    hours: 6,
+    energy: 2,
+    need: '旧电脑的卡顿和续航已经影响工作',
     createdAt: '2026-12-04T09:00:00.000Z',
     sample: true,
   },
@@ -82,21 +63,21 @@ export const sampleWishes = [
     id: 'sample-aurora',
     title: '去冰岛看一次极光',
     category: 'experience',
-    price: 12000,
-    joy: 10,
-    lasting: 10,
-    ease: 5,
-    alignment: 8,
-    expiring: 'once',
+    money: 12000,
+    hours: 40,
+    energy: 4,
+    need: '一次真正远离日常的长途体验',
     createdAt: '2026-12-05T09:00:00.000Z',
     sample: true,
   },
 ];
 
 export function createInitialState(lang = 'zh') {
+  const wishes = sampleWishes.map((w) => normalizeWish({ ...w }));
   return {
-    scenario: { ...defaultScenario },
-    wishes: sampleWishes.map((w) => normalizeWish({ ...w })),
+    resources: normalizeResources(defaultResources),
+    wishes,
+    compare: wishes.slice(0, 2).map((w) => w.id),
     decision: null,
     lang: lang === 'en' ? 'en' : 'zh',
   };
@@ -106,11 +87,9 @@ export function createDefaultWishDraft() {
   return {
     title: '',
     category: 'experience',
-    price: 500,
-    joy: 8,
-    lasting: 7,
-    ease: 7,
-    alignment: 7,
-    expiring: 'open',
+    money: 500,
+    hours: 4,
+    energy: 3,
+    need: '',
   };
 }

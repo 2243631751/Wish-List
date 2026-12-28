@@ -1,1162 +1,935 @@
-import {
-  scoreAll,
-  scoreWish,
-  buildSummaryText,
-} from './scoring.js';
+import { applyI18n, t } from './i18n.js';
 import { getCopy } from './copy.js';
-import { t, applyI18n } from './i18n.js';
-import { linesTopDown } from './hexagram.js';
-import { createDefaultWishDraft, displayWishTitle } from './sample-data.js';
+import {
+  analyzePool,
+  comparePair,
+  toggleCompare,
+  coinFlip,
+  buildDecisionRecordText,
+  normalizeResources,
+  normalizeWish,
+} from './ledger.js';
+import {
+  createDefaultWishDraft,
+  displayWishTitle,
+  displayWishNeed,
+} from './sample-data.js';
 import { loadState, saveState, resetSampleState } from './storage.js';
-import { fmtMoney, fmtDate, truncate } from './format.js';
 import { renderCertificate, downloadCanvas } from './poster.js';
+import { fmtMoney, fmtSignedMoney, fmtDate } from './format.js';
 
 let state = loadState();
-let analysis = null;
-
+let analysis = analyzePool(state.wishes, state.resources, state.lang);
 const ui = {
-  view: 'ledger',
-  expanded: new Set(),
-  editingId: null,
+  editingWishId: null,
+  decisionWishId: null,
   draftCategory: 'experience',
-  draftExpiring: 'open',
-  certResultId: null,
+  coin: null,
 };
-
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-
-const escapeHTML = (value = '') =>
-  String(value).replace(/[&<>"']/g, (char) => {
-    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-    return map[char];
-  });
-
-const pad2 = (n) => String(n).padStart(2, '0');
 
 const els = {
-  heroCount: $('#heroCount'),
-  heroBudget: $('#heroBudget'),
-  heroTop: $('#heroTop'),
-  heroSampleBtn: $('#heroSampleBtn'),
-  headerAddBtn: $('#headerAddBtn'),
-  sideAddBtn: $('#sideAddBtn'),
-  budgetInput: $('#budgetInput'),
-  budgetRange: $('#budgetRange'),
-  energyInput: $('#energyInput'),
-  energyOut: $('#energyOut'),
-  energyHint: $('#energyHint'),
-  priorityChips: $('#priorityChips'),
-  priorityHint: $('#priorityHint'),
-  opportunitySeg: $('#opportunitySeg'),
-  mysticToggle: $('#mysticToggle'),
-  mysticReadout: $('#mysticReadout'),
-  resetSampleBtn: $('#resetSampleBtn'),
-  clearBtn: $('#clearBtn'),
-  results: $('#verdict'),
-  wishDialog: $('#wishDialog'),
-  wishForm: $('#wishForm'),
-  wishDialogTitle: $('#wishDialogTitle'),
-  wishTitle: $('#wishTitle'),
-  wishTitleError: $('#wishTitleError'),
-  wishCategoryChips: $('#wishCategoryChips'),
-  wishPrice: $('#wishPrice'),
-  wishExpiringSeg: $('#wishExpiringSeg'),
-  wishJoy: $('#wishJoy'),
-  wishLasting: $('#wishLasting'),
-  wishEase: $('#wishEase'),
-  wishAlignment: $('#wishAlignment'),
-  wishJoyOut: $('#wishJoyOut'),
-  wishLastingOut: $('#wishLastingOut'),
-  wishEaseOut: $('#wishEaseOut'),
-  wishAlignmentOut: $('#wishAlignmentOut'),
-  wishSubmitBtn: $('#wishSubmitBtn'),
-  previewScore: $('#previewScore'),
-  previewMeta: $('#previewMeta'),
-  previewRank: $('#previewRank'),
-  certDialog: $('#certDialog'),
-  certCanvas: $('#certCanvas'),
-  certTitle: $('#certTitle'),
-  downloadCertBtn: $('#downloadCertBtn'),
-  confirmDialog: $('#confirmDialog'),
-  copyDialog: $('#copyDialog'),
-  copyText: $('#copyText'),
-  confirmTitle: $('#confirmTitle'),
-  confirmBody: $('#confirmBody'),
-  confirmOkBtn: $('#confirmOkBtn'),
-  toastStack: $('#toastStack'),
-  langSwitch: $('#langSwitch'),
+  langSwitch: document.getElementById('langSwitch'),
+  headerAddBtn: document.getElementById('headerAddBtn'),
+  sideAddBtn: document.getElementById('sideAddBtn'),
+  heroSampleBtn: document.getElementById('heroSampleBtn'),
+  heroCount: document.getElementById('heroCount'),
+  heroBudget: document.getElementById('heroBudget'),
+  heroTime: document.getElementById('heroTime'),
+  budgetInput: document.getElementById('budgetInput'),
+  budgetRange: document.getElementById('budgetRange'),
+  hoursInput: document.getElementById('hoursInput'),
+  hoursRange: document.getElementById('hoursRange'),
+  energyInput: document.getElementById('energyInput'),
+  energyOut: document.getElementById('energyOut'),
+  poolPulse: document.getElementById('poolPulse'),
+  resetSampleBtn: document.getElementById('resetSampleBtn'),
+  clearBtn: document.getElementById('clearBtn'),
+  results: document.getElementById('verdict'),
+  wishDialog: document.getElementById('wishDialog'),
+  wishForm: document.getElementById('wishForm'),
+  wishDialogTitle: document.getElementById('wishDialogTitle'),
+  wishTitle: document.getElementById('wishTitle'),
+  wishTitleError: document.getElementById('wishTitleError'),
+  wishCategoryChips: document.getElementById('wishCategoryChips'),
+  wishMoney: document.getElementById('wishMoney'),
+  wishHours: document.getElementById('wishHours'),
+  wishEnergy: document.getElementById('wishEnergy'),
+  wishEnergyOut: document.getElementById('wishEnergyOut'),
+  wishNeed: document.getElementById('wishNeed'),
+  wishSubmitBtn: document.getElementById('wishSubmitBtn'),
+  decisionDialog: document.getElementById('decisionDialog'),
+  decisionForm: document.getElementById('decisionForm'),
+  decisionSummary: document.getElementById('decisionSummary'),
+  decisionReason: document.getElementById('decisionReason'),
+  certDialog: document.getElementById('certDialog'),
+  certCanvas: document.getElementById('certCanvas'),
+  downloadCertBtn: document.getElementById('downloadCertBtn'),
+  copyRecordBtn: document.getElementById('copyRecordBtn'),
+  copyDialog: document.getElementById('copyDialog'),
+  copyTitle: document.getElementById('copyTitle'),
+  copyText: document.getElementById('copyText'),
+  confirmDialog: document.getElementById('confirmDialog'),
+  confirmTitle: document.getElementById('confirmTitle'),
+  confirmBody: document.getElementById('confirmBody'),
+  confirmOkBtn: document.getElementById('confirmOkBtn'),
+  toastStack: document.getElementById('toastStack'),
 };
 
-/* --------------------------------------------------------------------------
-   Language helpers
-   -------------------------------------------------------------------------- */
+const esc = (value = '') =>
+  String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-const lang = () => state.lang || 'zh';
+const lang = () => (state.lang === 'en' ? 'en' : 'zh');
+const tr = (key, vars) => t(lang(), key, vars);
 const copy = () => getCopy(lang());
+const money = (value) => `¥${fmtMoney(value, lang())}`;
+const signedMoney = (value) => fmtSignedMoney(value, lang());
+const hours = (value) => tr('unit.hours', { n: value });
+const energyShort = (value) => tr('unit.energyShort', { n: value });
+const signedHours = (value) => `${value < 0 ? '-' : ''}${hours(Math.abs(value))}`;
+const signedEnergy = (value) => `${value < 0 ? '-' : ''}${energyShort(Math.abs(value))}`;
+const listSep = () => (lang() === 'en' ? ', ' : '、');
 
-/** 示例愿望在英文模式下显示英文标题；用户自己写的愿望永远原样保留 */
-function localizedWishes() {
-  const L = lang();
-  return state.wishes.map((wish) =>
-    wish.sample ? { ...wish, title: displayWishTitle(wish, L) } : wish,
-  );
+function catLabel(category) {
+  return copy().categories[category]?.label || category;
 }
 
-function countLabel(n) {
-  if (lang() === 'en') return `${n} wish${n === 1 ? '' : 'es'}`;
-  return `${n} 个`;
+function wishTitle(wish) {
+  return displayWishTitle(wish, lang());
 }
 
-function scoreWithUnit(score) {
-  return lang() === 'en' ? `${score.toFixed(1)} / 10` : `${score.toFixed(1)} 分`;
+function wishNeed(wish) {
+  return displayWishNeed(wish, lang());
 }
 
-/* --------------------------------------------------------------------------
-   Small helpers
-   -------------------------------------------------------------------------- */
+function available() {
+  return {
+    money: analysis.resources.budget,
+    hours: analysis.resources.hours,
+    energy: analysis.resources.energy,
+  };
+}
+
+function exceedsDetail(cost, limit) {
+  const parts = [];
+  if (cost.money > limit.money) parts.push(money(cost.money - limit.money));
+  if (cost.hours > limit.hours) parts.push(hours(cost.hours - limit.hours));
+  if (cost.energy > limit.energy) parts.push(energyShort(cost.energy - limit.energy));
+  return parts.join(' · ');
+}
+
+function overDetail(over) {
+  const parts = [];
+  if (over.money > 0) parts.push(money(over.money));
+  if (over.hours > 0) parts.push(hours(over.hours));
+  if (over.energy > 0) parts.push(energyShort(over.energy));
+  return parts.join(' · ');
+}
 
 function toast(message) {
+  if (!els.toastStack) return;
+  while (els.toastStack.children.length >= 3) els.toastStack.firstElementChild.remove();
   const node = document.createElement('div');
   node.className = 'toast';
   node.textContent = message;
   els.toastStack.appendChild(node);
-  while (els.toastStack.children.length > 3) {
-    els.toastStack.firstElementChild?.remove();
-  }
-  window.setTimeout(() => {
+  setTimeout(() => {
     node.classList.add('is-leaving');
-    window.setTimeout(() => node.remove(), 280);
+    setTimeout(() => node.remove(), 280);
   }, 2800);
 }
 
-function setRangeFill(input) {
-  const min = Number(input.min || 0);
-  const max = Number(input.max || 100);
-  const value = Number(input.value || 0);
-  const pct = max === min ? 0 : ((value - min) / (max - min)) * 100;
-  input.style.setProperty('--fill', `${Math.max(0, Math.min(100, pct))}%`);
-}
-
-function energyWord(energy) {
-  if (energy <= 3) return t(lang(), 'energy.low');
-  if (energy <= 6) return t(lang(), 'energy.mid');
-  if (energy <= 8) return t(lang(), 'energy.good');
-  return t(lang(), 'energy.full');
-}
-
-function pctLabel(result) {
-  const L = lang();
-  if (result.overBudget) {
-    return result.priceShare === null
-      ? t(L, 'pct.zeroBudget')
-      : t(L, 'pct.overPct', { pct: Math.round(result.priceShare * 100) });
-  }
-  return t(L, 'pct.share', { pct: Math.round((result.priceShare || 0) * 100) });
-}
-
-function yaoHTML(hexagram, sizeClass = '') {
-  return linesTopDown(hexagram.lines)
-    .map((solid) =>
-      solid
-        ? `<span class="yao ${sizeClass}"></span>`
-        : `<span class="yao broken ${sizeClass}"><i></i><i></i></span>`,
-    )
-    .join('');
-}
-
-function askConfirm({ title, body, confirmLabel = t(lang(), 'confirm.ok') }) {
+function askConfirm({ title, body, confirmLabel }) {
   return new Promise((resolve) => {
+    let settled = false;
+    const cleanup = () => {
+      els.confirmOkBtn.removeEventListener('click', onOk);
+      els.confirmDialog.removeEventListener('click', onCancelClick);
+      els.confirmDialog.removeEventListener('click', onBackdrop);
+      els.confirmDialog.removeEventListener('cancel', onCancelKey);
+    };
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (els.confirmDialog.open) els.confirmDialog.close();
+      resolve(ok);
+    };
+    const onOk = () => finish(true);
+    const onCancelClick = (event) => {
+      if (event.target.closest('[data-confirm="cancel"]')) finish(false);
+    };
+    const onBackdrop = (event) => {
+      if (event.target === els.confirmDialog) finish(false);
+    };
+    const onCancelKey = (event) => {
+      event.preventDefault();
+      finish(false);
+    };
     els.confirmTitle.textContent = title;
     els.confirmBody.textContent = body;
     els.confirmOkBtn.textContent = confirmLabel;
-
-    let settled = false;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      els.confirmDialog.removeEventListener('close', onClose);
-      els.confirmDialog.removeEventListener('click', onClick);
-      if (els.confirmDialog.open) els.confirmDialog.close();
-      resolve(value);
-    };
-    const onClose = () => finish(false);
-    const onClick = (event) => {
-      if (event.target === els.confirmDialog) {
-        finish(false);
-        return;
-      }
-      const button = event.target.closest('[data-confirm]');
-      if (!button) return;
-      finish(button.dataset.confirm === 'ok');
-    };
-
-    els.confirmDialog.addEventListener('close', onClose);
-    els.confirmDialog.addEventListener('click', onClick);
+    els.confirmOkBtn.addEventListener('click', onOk);
+    els.confirmDialog.addEventListener('click', onCancelClick);
+    els.confirmDialog.addEventListener('click', onBackdrop);
+    els.confirmDialog.addEventListener('cancel', onCancelKey);
     els.confirmDialog.showModal();
   });
 }
 
-async function copyText(text) {
-  // 先在用户点击的同步调用栈里试 execCommand，避免 await 消耗掉用户手势。
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-9999px';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    if (ok) return true;
-  } catch {
-    // fall through to async clipboard API
-  }
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // both paths failed
-  }
-  return false;
+function updateLangButtons() {
+  els.langSwitch.querySelectorAll('.lang-btn').forEach((btn) => {
+    const active = btn.dataset.lang === lang();
+    btn.setAttribute('aria-pressed', String(active));
+  });
 }
 
-/* --------------------------------------------------------------------------
-   Core render
-   -------------------------------------------------------------------------- */
-
-function saveAndRender(options = {}) {
-  saveState(state);
-  render(options);
-}
-
-function render({ syncControls = true } = {}) {
-  analysis = scoreAll(localizedWishes(), state.scenario, lang());
-  renderHero();
-  if (syncControls) syncScenarioControls();
-  renderResults();
-  renderMystic();
+function syncResourceInputs(skip = null) {
+  if (skip !== 'budgetInput') els.budgetInput.value = state.resources.budget;
+  if (skip !== 'budgetRange') els.budgetRange.value = Math.min(30000, state.resources.budget);
+  if (skip !== 'hoursInput') els.hoursInput.value = state.resources.hours;
+  if (skip !== 'hoursRange') els.hoursRange.value = Math.min(120, state.resources.hours);
+  if (skip !== 'energyInput') els.energyInput.value = state.resources.energy;
+  els.energyOut.textContent = String(state.resources.energy);
 }
 
 function renderHero() {
-  const L = lang();
-  els.heroCount.textContent = countLabel(state.wishes.length);
-  els.heroBudget.textContent = `¥${fmtMoney(state.scenario.budget, L)}`;
-  const top = analysis.results[0];
-  if (!top) {
-    els.heroTop.textContent = t(L, 'hero.waiting');
-    els.heroTop.removeAttribute('title');
+  els.heroCount.textContent = String(state.wishes.length);
+  els.heroBudget.textContent = money(analysis.resources.budget);
+  els.heroTime.textContent = hours(analysis.resources.hours);
+}
+
+function renderPulse() {
+  if (!state.wishes.length) {
+    els.poolPulse.innerHTML = `<p class="pulse-empty">${esc(tr('pulse.empty'))}</p>`;
+    return;
+  }
+  const over = analysis.overage;
+  const hasOver = over.money > 0 || over.hours > 0 || over.energy > 0;
+  els.poolPulse.innerHTML = `
+    <p class="pulse-head">${esc(tr('pulse.total', { count: state.wishes.length }))}</p>
+    <div class="pulse-metrics">
+      <span>${esc(tr('pulse.moneyLabel'))} ${esc(money(analysis.totals.money))}</span>
+      <span>${esc(tr('pulse.hoursLabel'))} ${esc(hours(analysis.totals.hours))}</span>
+      <span>${esc(tr('pulse.energyLabel'))} ${esc(energyShort(analysis.totals.energy))}</span>
+    </div>
+    <p class="pulse-status ${hasOver ? 'is-over' : 'is-fit'}">${
+      hasOver ? `${esc(tr('pulse.over'))} ${esc(overDetail(over))}` : esc(tr('pulse.fit'))
+    }</p>`;
+}
+
+function fitsAlongText(item) {
+  if (!item.fitsAlong.length) return tr('ledger.fitsAlongNone');
+  const names = item.fitsAlong
+    .map((id) => {
+      const wish = analysis.byId[id]?.wish;
+      return wish ? wishTitle(wish) : '';
+    })
+    .filter(Boolean);
+  const limit = 3;
+  let list = names.slice(0, limit).join(listSep());
+  if (names.length > limit) {
+    list += lang() === 'en' ? ` +${names.length - limit} more` : ` 等 ${names.length} 个`;
+  }
+  return tr('ledger.fitsAlong', { list });
+}
+
+function renderDecisionBanner() {
+  if (!state.decision) return '';
+  const item = analysis.byId[state.decision.wishId];
+  if (!item) return '';
+  const reason = state.decision.reason;
+  const date = fmtDate(state.decision.lockedAt, 'long', lang());
+  return `
+    <div class="decision-banner">
+      <div class="decision-banner-copy">
+        <p class="section-kicker"><span class="sec-no">✓</span><span>${esc(tr('decision.bannerKicker'))}</span></p>
+        <h3>${esc(tr('decision.bannerTitle', { title: wishTitle(item.wish) }))}</h3>
+        <p class="decision-banner-meta">${esc(tr('decision.bannerMeta', { date }))} · ${
+          reason ? esc(tr('decision.bannerReason', { reason })) : esc(tr('decision.noReason'))
+        }</p>
+      </div>
+      <div class="decision-banner-actions">
+        <button type="button" class="btn btn-small btn-cinnabar" data-action="open-record">${esc(tr('decision.view'))}</button>
+        <button type="button" class="btn btn-small btn-ghost" data-action="unlock">${esc(tr('decision.change'))}</button>
+      </div>
+    </div>`;
+}
+
+function renderSummary() {
+  const over = analysis.overage;
+  const hasOver = over.money > 0 || over.hours > 0 || over.energy > 0;
+  const title = hasOver
+    ? tr('ledger.summaryOverTitle')
+    : tr('ledger.summaryFitTitle', { count: state.wishes.length });
+  const sub = hasOver ? tr('ledger.summaryOverSub', { detail: overDetail(over) }) : tr('ledger.summaryFitSub');
+  const meters = [
+    {
+      label: tr('pulse.moneyLabel'),
+      total: analysis.totals.money,
+      cap: analysis.resources.budget,
+      value: `${money(analysis.totals.money)} / ${money(analysis.resources.budget)}`,
+      fmt: money,
+    },
+    {
+      label: tr('pulse.hoursLabel'),
+      total: analysis.totals.hours,
+      cap: analysis.resources.hours,
+      value: `${hours(analysis.totals.hours)} / ${hours(analysis.resources.hours)}`,
+      fmt: (n) => hours(n),
+    },
+    {
+      label: tr('pulse.energyLabel'),
+      total: analysis.totals.energy,
+      cap: analysis.resources.energy,
+      value: `${energyShort(analysis.totals.energy)} / ${energyShort(analysis.resources.energy)}`,
+      fmt: energyShort,
+    },
+  ];
+  return `
+    <section class="ledger-summary ${hasOver ? 'is-over' : 'is-fit'}">
+      <div class="summary-main">
+        <p class="section-kicker"><span class="sec-no">02</span><span>${esc(tr('ledger.summaryKicker'))}</span></p>
+        <h2>${esc(title)}</h2>
+        <p class="summary-sub">${esc(sub)}</p>
+      </div>
+      <div class="summary-meters">
+        ${meters
+          .map((m) => {
+            const isOver = m.total > m.cap;
+            const pct = m.cap > 0 ? Math.min(100, Math.round((m.total / m.cap) * 100)) : m.total > 0 ? 100 : 0;
+            return `<div class="res-meter ${isOver ? 'is-over' : ''}">
+              <div class="res-meter-head"><span>${esc(m.label)}</span><strong>${esc(m.value)}</strong></div>
+              <div class="res-meter-track"><i style="width:${pct}%"></i></div>
+            </div>`;
+          })
+          .join('')}
+      </div>
+    </section>`;
+}
+
+function renderWishRow(item, index) {
+  const wish = item.wish;
+  const id = wish.id;
+  const slot = state.compare.indexOf(id);
+  const isCompared = slot >= 0;
+  const isChosen = state.decision?.wishId === id;
+  const compareLabel = slot === 0 ? tr('ledger.compareA') : slot === 1 ? tr('ledger.compareB') : tr('ledger.compareAdd');
+  const need = wishNeed(wish);
+  const perHour =
+    item.perHour !== null ? tr('ledger.perHour', { money: money(Math.round(item.perHour)) }) : tr('ledger.noTime');
+  const badge = item.fits
+    ? `<span class="tag tag-ok">${esc(tr('ledger.fitsBadge'))}</span>`
+    : `<span class="tag tag-warn">${esc(tr('ledger.exceedsBadge'))} · ${esc(exceedsDetail(item.cost, available()))}</span>`;
+  const leftHtml = item.fits
+    ? `<strong>${esc(signedMoney(item.remaining.money))} · ${esc(signedHours(item.remaining.hours))} · ${esc(
+        signedEnergy(item.remaining.energy),
+      )}</strong><p>${esc(fitsAlongText(item))}</p>`
+    : `<strong>${esc(tr('ledger.leftNone'))}</strong>`;
+  return `
+    <article class="trade-row ${isCompared ? 'is-compared' : ''} ${isChosen ? 'is-chosen' : ''}" data-id="${esc(id)}">
+      <div class="trade-main">
+        <div class="trade-title-line">
+          ${isCompared ? `<span class="trade-slot">${slot === 0 ? 'A' : 'B'}</span>` : `<span class="trade-no">${String(index + 1).padStart(2, '0')}</span>`}
+          <h3 class="trade-title">${esc(wishTitle(wish))}</h3>
+          <span class="tag">${esc(catLabel(wish.category))}</span>
+          ${isChosen ? `<span class="tag tag-ink">${esc(tr('ledger.chosen'))}</span>` : ''}
+          ${badge}
+        </div>
+        <p class="trade-need">${esc(tr('ledger.needPrefix'))}${need ? esc(need) : `<em>${esc(tr('ledger.noNeed'))}</em>`}</p>
+        <div class="trade-costs">
+          <div class="cost-chip"><small>${esc(tr('compare.money'))}</small><strong>${esc(money(item.cost.money))}</strong></div>
+          <div class="cost-chip"><small>${esc(tr('compare.hours'))}</small><strong>${esc(hours(item.cost.hours))}</strong></div>
+          <div class="cost-chip"><small>${esc(tr('compare.energy'))}</small><strong>${esc(energyShort(item.cost.energy))}</strong></div>
+          <span class="cost-per-hour">${esc(perHour)}</span>
+        </div>
+      </div>
+      <div class="trade-side">
+        <div class="left-box ${item.fits ? '' : 'is-over'}">
+          <span class="left-label">${esc(tr('ledger.leftLabel'))}</span>
+          ${leftHtml}
+        </div>
+        <div class="trade-actions">
+          <button type="button" class="btn btn-small ${isCompared ? 'btn-ink' : 'btn-ghost'}" data-action="toggle-compare">${esc(compareLabel)}</button>
+          <button type="button" class="btn btn-small btn-ghost" data-action="edit">${esc(tr('ledger.edit'))}</button>
+          <button type="button" class="btn btn-small btn-ghost-danger" data-action="delete">${esc(tr('ledger.delete'))}</button>
+          <button type="button" class="btn btn-small btn-cinnabar" data-action="choose">${esc(isChosen ? tr('ledger.chosen') : tr('ledger.choose'))}</button>
+        </div>
+      </div>
+    </article>`;
+}
+
+function deltaText(kind, diff, formatAbs) {
+  if (Math.abs(diff) < 0.0001) return tr('compare.same');
+  const side = diff > 0 ? tr('compare.a') : tr('compare.b');
+  const other = diff > 0 ? tr('compare.b') : tr('compare.a');
+  return tr(`compare.more${kind}`, { side, other, value: formatAbs(Math.abs(diff)) });
+}
+
+function renderCompare() {
+  const [aId, bId] = state.compare;
+  const pair = comparePair(analysis, aId, bId);
+  if (!pair) {
+    const chosenNames = state.compare
+      .map((id) => analysis.byId[id]?.wish)
+      .filter(Boolean)
+      .map((wish) => `<span class="compare-chip">${esc(wishTitle(wish))}</span>`)
+      .join('');
+    return `
+      <section class="compare-panel is-empty">
+        <div class="compare-head">
+          <div>
+            <p class="section-kicker"><span class="sec-no">VS</span><span>${esc(tr('ledger.compareKicker'))}</span></p>
+            <h3>${esc(tr('ledger.compareTitle'))}</h3>
+          </div>
+        </div>
+        <p class="compare-prompt">${esc(tr('ledger.comparePrompt'))}</p>
+        ${chosenNames ? `<div class="compare-chips">${chosenNames}</div>` : ''}
+      </section>`;
+  }
+
+  const { a, b } = pair;
+  const catA = catLabel(a.wish.category);
+  const catB = catLabel(b.wish.category);
+  const slotCol = (item, slot, category) => {
+    const after = item.fits
+      ? `<strong>${esc(
+          tr('compare.remaining', {
+            money: signedMoney(item.remaining.money),
+            hours: signedHours(item.remaining.hours),
+            energy: signedEnergy(item.remaining.energy),
+          }),
+        )}</strong><p>${esc(fitsAlongText(item))}</p>`
+      : `<strong>${esc(tr('ledger.leftNone'))}</strong>`;
+    return `
+      <div class="compare-col compare-${slot.toLowerCase()}">
+        <div class="compare-col-top">
+          <span class="compare-slot">${slot}</span>
+          <span class="tag">${esc(category)}</span>
+          ${item.fits ? '' : `<span class="tag tag-warn">${esc(tr('compare.overLabel', { detail: exceedsDetail(item.cost, available()) }))}</span>`}
+        </div>
+        <h4>${esc(wishTitle(item.wish))}</h4>
+        <p class="compare-need">${esc(wishNeed(item.wish) || tr('ledger.noNeed'))}</p>
+        <ul class="compare-facts">
+          <li><span>${esc(tr('compare.money'))}</span><strong>${esc(money(item.cost.money))}</strong></li>
+          <li><span>${esc(tr('compare.hours'))}</span><strong>${esc(hours(item.cost.hours))}</strong></li>
+          <li><span>${esc(tr('compare.energy'))}</span><strong>${esc(energyShort(item.cost.energy))}</strong></li>
+          <li><span>${esc(tr('compare.perHour'))}</span><strong>${esc(
+            item.perHour !== null ? money(Math.round(item.perHour)) : tr('ledger.noTime'),
+          )}</strong></li>
+        </ul>
+        <div class="compare-after">
+          <span class="left-label">${esc(tr('compare.after'))}</span>
+          ${after}
+        </div>
+      </div>`;
+  };
+
+  const deltaChips = [
+    `<span class="delta-chip">${esc(deltaText('Money', pair.delta.money, money))}</span>`,
+    `<span class="delta-chip">${esc(deltaText('Hours', pair.delta.hours, hours))}</span>`,
+    `<span class="delta-chip">${esc(deltaText('Energy', pair.delta.energy, energyShort))}</span>`,
+    pair.perHour.diff !== null
+      ? `<span class="delta-chip">${esc(deltaText('PerHour', pair.perHour.diff, (n) => money(Math.round(n))))}</span>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('');
+
+  const insight = pair.sameCategory
+    ? tr('compare.sameCategory', { category: catA })
+    : tr('compare.diffCategory', { catA, catB });
+
+  let togetherText;
+  if (pair.togetherFits) {
+    togetherText = tr('compare.togetherFits', {
+      total: `${money(pair.sum.money)} · ${hours(pair.sum.hours)} · ${energyShort(pair.sum.energy)}`,
+      remaining: `${signedMoney(pair.togetherRemaining.money)} · ${signedHours(pair.togetherRemaining.hours)} · ${signedEnergy(pair.togetherRemaining.energy)}`,
+    });
   } else {
-    els.heroTop.textContent = `${top.wish.title} · ${scoreWithUnit(top.score)}`;
-    els.heroTop.title = top.wish.title;
+    togetherText = tr('compare.togetherOver', { detail: exceedsDetail(pair.sum, available()) });
   }
+
+  const pairKey = `${a.wish.id}|${b.wish.id}`;
+  const coinActive = ui.coin && ui.coin.pairKey === pairKey;
+  const coinResult = coinActive
+    ? (() => {
+        const winner = ui.coin.side === 'a' ? a : b;
+        return `<div class="coin-result" role="status">
+          <p class="coin-landed">${esc(tr('compare.coinResult', { side: ui.coin.side.toUpperCase(), title: wishTitle(winner.wish) }))}</p>
+          <p class="coin-ask">${esc(tr('compare.coinAsk'))}</p>
+        </div>`;
+      })()
+    : '';
+
+  return `
+    <section class="compare-panel">
+      <div class="compare-head">
+        <div>
+          <p class="section-kicker"><span class="sec-no">VS</span><span>${esc(tr('ledger.compareKicker'))}</span></p>
+          <h3>${esc(tr('ledger.compareTitle'))}</h3>
+        </div>
+        <button type="button" class="link-btn" data-action="clear-compare">${esc(tr('ledger.compareClear'))}</button>
+      </div>
+      <div class="compare-grid">${slotCol(a, 'A', catA)}${slotCol(b, 'B', catB)}</div>
+      <div class="compare-deltas">${deltaChips}</div>
+      <div class="compare-notes">
+        <p class="compare-insight">${esc(insight)}</p>
+        <p class="compare-together">${esc(togetherText)}</p>
+      </div>
+      <div class="coin-box">
+        <div class="coin-copy">
+          <strong>${esc(tr('compare.coin'))}</strong>
+          <p>${esc(tr('compare.coinHint'))}</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-small" data-action="coin-flip">${esc(
+          coinActive ? tr('compare.coinAgain') : tr('compare.coinFlip'),
+        )}</button>
+      </div>
+      ${coinResult}
+    </section>`;
 }
-
-function syncScenarioControls() {
-  if (document.activeElement !== els.budgetInput) {
-    els.budgetInput.value = String(state.scenario.budget);
-  }
-  els.budgetRange.value = String(Math.min(30000, state.scenario.budget));
-  setRangeFill(els.budgetRange);
-
-  els.energyInput.value = String(state.scenario.energy);
-  els.energyOut.textContent = `${state.scenario.energy} / 10`;
-  els.energyHint.textContent = energyWord(state.scenario.energy);
-  setRangeFill(els.energyInput);
-
-  $$('button[data-priority]', els.priorityChips).forEach((btn) => {
-    btn.setAttribute('aria-checked', String(btn.dataset.priority === state.scenario.priority));
-  });
-  els.priorityHint.textContent = copy().priorities[state.scenario.priority].sub;
-
-  $$('button[data-opportunity]', els.opportunitySeg).forEach((btn) => {
-    btn.setAttribute('aria-checked', String(btn.dataset.opportunity === state.scenario.opportunity));
-  });
-
-  els.mysticToggle.checked = Boolean(state.scenario.mystic);
-}
-
-/* --------------------------------------------------------------------------
-   Results rendering
-   -------------------------------------------------------------------------- */
 
 function renderResults() {
-  const { results, verdict } = analysis;
-  const L = lang();
-  const c = copy();
-
-  if (!results.length) {
+  if (!state.wishes.length) {
     els.results.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-mark" aria-hidden="true">愿</div>
-        <h2>${escapeHTML(t(L, 'empty.title'))}</h2>
-        <p>${escapeHTML(t(L, 'empty.body'))}</p>
-        <div class="empty-actions">
-          <button type="button" class="btn btn-cinnabar" data-action="add">${escapeHTML(t(L, 'empty.add'))}</button>
-          <button type="button" class="btn btn-ghost" data-action="reset-sample">${escapeHTML(t(L, 'empty.sample'))}</button>
-        </div>
+      <div class="ledger-empty">
+        <div class="section-kicker"><span class="sec-no">02</span><span>THE LEDGER</span></div>
+        <h2>${esc(tr('ledger.emptyTitle'))}</h2>
+        <p>${esc(tr('ledger.emptyBody'))}</p>
+        <button type="button" class="btn btn-cinnabar" data-action="open-add">${esc(tr('ledger.emptyCta'))}</button>
       </div>`;
     return;
   }
-
-  const top = results[0];
-  const decision = state.decision;
-  const lockedThis = Boolean(decision && decision.wishId === top.wish.id);
-  const lockedOtherResult = decision && decision.wishId !== top.wish.id
-    ? results.find((r) => r.wish.id === decision.wishId)
-    : null;
-  const allSample = state.wishes.every((w) => w.sample);
-
-  const cat = c.categories[top.wish.category];
-  const warnTop = verdict.tone === 'warn';
-  const kickerLabel = t(L, warnTop ? 'results.kickerWarn' : 'results.kicker');
-  const lockLabel = t(L, warnTop ? 'results.lockWarn' : 'results.lock');
-  const lockedChip = lockedThis
-    ? `<span class="locked-chip">${escapeHTML(t(L, 'results.lockedChip', { date: fmtDate(decision.lockedAt, 'dots', L) }))}</span>`
-    : '';
-  const actions = lockedThis
-    ? `<button class="btn btn-cinnabar" type="button" data-action="view-cert">${escapeHTML(t(L, 'results.viewCert'))}</button>
-       <button class="btn btn-text" type="button" data-action="unlock">${escapeHTML(t(L, 'results.unlock'))}</button>`
-    : `<button class="btn btn-cinnabar" type="button" data-action="lock">${escapeHTML(lockLabel)}</button>
-       <button class="btn btn-ghost" type="button" data-action="copy">${escapeHTML(t(L, 'results.copy'))}</button>`;
-
-  let lockedNote = '';
-  if (decision && !lockedThis) {
-    if (lockedOtherResult) {
-      lockedNote = `<p class="locked-note">${t(L, 'results.lockedOther', {
-        title: escapeHTML(decision.title),
-        rank: lockedOtherResult.rank,
-      })}</p>`;
-    } else {
-      lockedNote = `<p class="locked-note">${escapeHTML(t(L, 'results.lockedGone'))}</p>`;
-    }
-  }
-
-  const topCard = `
-    <article class="top-card tone-${verdict.tone}">
-      <div class="top-main">
-        <div class="top-kicker">
-          <span class="dot" aria-hidden="true"></span>
-          <span>${escapeHTML(kickerLabel)}</span>
-          ${lockedChip}
-        </div>
-        <div class="top-title-line">
-          <h2 class="top-title">${escapeHTML(top.wish.title)}</h2>
-          <span class="tag">${escapeHTML(cat.label)}</span>
-          ${top.overBudget ? `<span class="tag tag-warn">${escapeHTML(t(L, 'results.tagOver'))}</span>` : ''}
-        </div>
-        <p class="top-verdict">
-          <strong>${escapeHTML(verdict.headline)}</strong>
-          ${escapeHTML(verdict.subline)}
-        </p>
-        <ul class="top-reasons">
-          ${top.reasons.map((reason) => `<li>${escapeHTML(reason)}</li>`).join('')}
-        </ul>
-        <div class="top-meta-row">
-          <span>¥${fmtMoney(top.wish.price, L)}</span>
-          <span>${escapeHTML(pctLabel(top))}</span>
-          <span>${escapeHTML(t(L, 'results.ease', { v: top.wish.ease }))}</span>
-          <span>${escapeHTML(t(L, 'results.align', { v: top.wish.alignment }))}</span>
-        </div>
-        <div class="top-actions">${actions}</div>
-        ${lockedNote}
-      </div>
-      <div class="top-side">
-        <div class="score-ring-wrap">
-          <svg viewBox="0 0 200 200" class="score-ring" aria-hidden="true">
-            <circle cx="100" cy="100" r="86" class="ring-track"/>
-            <circle cx="100" cy="100" r="86" class="ring-value" pathLength="100"
-              style="stroke-dasharray:100; stroke-dashoffset:${100 - top.score * 10}"/>
-          </svg>
-          <div class="score-center">
-            <span class="score-big">${top.score.toFixed(1)}</span>
-            <span class="score-denom">/ 10</span>
-          </div>
-          <div class="stamp-seal" aria-hidden="true"><span>${escapeHTML(t(L, 'results.sealTop'))}</span><small>${escapeHTML(t(L, 'results.sealBottom'))}</small></div>
-        </div>
-        <div class="ring-caption">${escapeHTML(t(L, 'results.ringCaption', { clarity: verdict.clarity }))}</div>
-      </div>
-    </article>`;
-
-  const runner = verdict.runner;
-  const gapValue = verdict.gap === null ? '—' : verdict.gap > 0 ? `+${verdict.gap.toFixed(1)}` : '±0.0';
-  const gapStrip = `
-    <div class="gap-strip">
-      <div class="gap-copy">
-        <span class="gap-label">${escapeHTML(t(L, runner ? 'gap.lead' : 'gap.count'))}</span>
-        <strong>${runner ? escapeHTML(t(L, 'gap.points', { gap: gapValue })) : escapeHTML(t(L, 'gap.onlyOne'))}</strong>
-      </div>
-      <div class="gap-visual">
-        <div class="gap-lines">
-          <div class="gap-line"><span style="width:${top.score * 10}%"></span></div>
-          ${runner ? `<div class="gap-line runner"><span style="width:${runner.score * 10}%"></span></div>` : ''}
-        </div>
-        <div class="gap-legend">
-          <span>${escapeHTML(top.wish.title)} · ${top.score.toFixed(1)}</span>
-          ${runner ? `<span>${escapeHTML(runner.wish.title)} · ${runner.score.toFixed(1)}</span>` : `<span>${escapeHTML(t(L, 'gap.noRunner'))}</span>`}
-        </div>
-      </div>
-      <div class="gap-clarity">
-        <span>${escapeHTML(t(L, 'gap.clarity'))}</span>
-        <strong>${escapeHTML(verdict.clarity)}</strong>
-      </div>
-    </div>`;
-
-  const ledgerHead = `
-    <div class="ledger-head">
-      <div class="ledger-title">
-        <div class="section-kicker"><span class="sec-no">02</span><span>THE RANKING</span></div>
-        <h2>${escapeHTML(t(L, 'ledger.title'))}</h2>
-        <p>${escapeHTML(t(L, 'ledger.lede'))}</p>
-      </div>
-      <div class="view-toggle" role="group" aria-label="${escapeHTML(t(L, 'ledger.toggleAria'))}">
-        <button type="button" data-view="ledger" aria-pressed="${ui.view === 'ledger'}">${escapeHTML(t(L, 'ledger.list'))}</button>
-        <button type="button" data-view="matrix" aria-pressed="${ui.view === 'matrix'}">${escapeHTML(t(L, 'ledger.matrix'))}</button>
-      </div>
+  els.results.innerHTML = `${renderDecisionBanner()}${renderSummary()}
+    <div class="ledger-list-head">
+      <h3>${esc(tr('ledger.listTitle'))}</h3>
+      <span>${state.wishes.length}</span>
     </div>
-    ${allSample ? `<div class="sample-note"><span>${escapeHTML(t(L, 'ledger.sampleNote'))}</span><button type="button" data-action="clear">${escapeHTML(t(L, 'ledger.sampleClear'))}</button></div>` : ''}`;
-
-  const body = ui.view === 'matrix' ? renderMatrix(results) : renderLedger(results);
-
-  els.results.innerHTML = `${topCard}${gapStrip}${ledgerHead}${body}`;
+    <div class="wish-ledger">${analysis.items.map(renderWishRow).join('')}</div>
+    ${renderCompare()}`;
 }
 
-function renderLedger(results) {
-  return `<div class="wish-ledger">${results.map((result) => renderWishRow(result)).join('')}</div>`;
+function paint({ staticCopy = false, syncControls = false } = {}) {
+  if (staticCopy) applyI18n(lang());
+  updateLangButtons();
+  if (syncControls) syncResourceInputs();
+  analysis = analyzePool(state.wishes, state.resources, state.lang);
+  renderHero();
+  renderPulse();
+  renderResults();
 }
 
-function renderWishRow(result) {
-  const L = lang();
-  const c = copy();
-  const w = result.wish;
-  const cat = c.categories[w.category];
-  const open = ui.expanded.has(w.id);
-  const isTop = result.rank === 1;
-  const locked = state.decision?.wishId === w.id;
-
-  const reasons = result.reasons
-    .map((reason) => `<li>${escapeHTML(reason)}</li>`)
-    .join('');
-
-  const caveatsBlock = result.caveats.length
-    ? `<ul class="detail-list warn">${result.caveats.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>`
-    : `<ul class="detail-list neutral"><li>${escapeHTML(t(L, 'row.noCaveat'))}</li></ul>`;
-
-  const weightRows = ['joy', 'dur', 'align', 'ease']
-    .map((key) => {
-      const pct = Math.round(result.weights[key] * 100);
-      return `<div class="weight-row"><span class="w-name">${escapeHTML(c.weights[key])}</span><span class="w-track"><i style="width:${pct}%"></i></span><b>${pct}%</b></div>`;
-    })
-    .join('');
-
-  const hexBox = result.hexagram
-    ? `<div class="hex-box">
-         <div class="hex-lines" aria-hidden="true">${yaoHTML(result.hexagram)}</div>
-         <div class="hex-copy">
-           <div class="hex-top">
-             <span class="hex-tier">${escapeHTML(result.hexagram.tierLabel)}</span>
-             <strong>${escapeHTML(result.hexagram.name)}</strong>
-             <span class="hex-fate">${result.fortune >= 0 ? '+' : ''}${result.fortune.toFixed(1)}</span>
-           </div>
-           <p>${escapeHTML(result.hexagram.phrase)}</p>
-         </div>
-       </div>`
-    : '';
-
-  const compareText = result.compare ? result.compare.text : c.compare.topNote;
-  const compareNote = `<p class="compare-note">${escapeHTML(compareText)}</p>`;
-
-  return `
-    <details class="wish-row ${isTop ? 'is-top' : ''} ${result.overBudget ? 'is-over' : ''}" data-id="${escapeHTML(w.id)}" ${open ? 'open' : ''}>
-      <summary class="wish-summary">
-        <span class="wish-rank">${pad2(result.rank)}</span>
-        <span class="wish-info">
-          <span class="wish-line">
-            <span class="wish-title">${escapeHTML(w.title)}</span>
-            <span class="tag">${escapeHTML(cat.label)}</span>
-            ${result.overBudget ? `<span class="tag tag-warn">${escapeHTML(t(L, 'results.tagOver'))}</span>` : ''}
-            ${locked ? `<span class="tag tag-locked">${escapeHTML(t(L, 'results.tagLocked'))}</span>` : ''}
-          </span>
-          <span class="wish-sub">
-            <span>¥${fmtMoney(w.price, L)}</span>
-            <span>${escapeHTML(pctLabel(result))}</span>
-            <span>${escapeHTML(pctExpiring(w.expiring))}</span>
-          </span>
-          <span class="wish-horizons" aria-hidden="true">
-            <span class="mini-meter now"><i style="width:${result.subs.now * 10}%"></i></span>
-            <span class="mini-meter mid"><i style="width:${result.subs.mid * 10}%"></i></span>
-            <span class="mini-meter long"><i style="width:${result.subs.long * 10}%"></i></span>
-            <small>10min / 10mo / 10yr</small>
-          </span>
-        </span>
-        <span class="wish-score-col"><span class="num">${result.score.toFixed(1)}</span><span class="denom">/10</span></span>
-        <span class="wish-chev" aria-hidden="true"></span>
-      </summary>
-      <div class="wish-detail">
-        <div class="horizon-grid">
-          <div class="horizon now">
-            <div class="horizon-head"><span class="h-label">${escapeHTML(t(L, 'horizon.now'))}</span><span class="h-val">${result.subs.now.toFixed(1)}</span></div>
-            <div class="h-bar"><i style="width:${result.subs.now * 10}%"></i></div>
-            <p>${escapeHTML(t(L, 'horizon.nowDesc'))}</p>
-          </div>
-          <div class="horizon mid">
-            <div class="horizon-head"><span class="h-label">${escapeHTML(t(L, 'horizon.mid'))}</span><span class="h-val">${result.subs.mid.toFixed(1)}</span></div>
-            <div class="h-bar"><i style="width:${result.subs.mid * 10}%"></i></div>
-            <p>${escapeHTML(t(L, 'horizon.midDesc'))}</p>
-          </div>
-          <div class="horizon long">
-            <div class="horizon-head"><span class="h-label">${escapeHTML(t(L, 'horizon.long'))}</span><span class="h-val">${result.subs.long.toFixed(1)}</span></div>
-            <div class="h-bar"><i style="width:${result.subs.long * 10}%"></i></div>
-            <p>${escapeHTML(t(L, 'horizon.longDesc'))}</p>
-          </div>
-        </div>
-        <div class="breakdown">
-          <div>
-            <div class="detail-block">
-              <h4>${escapeHTML(t(L, 'detail.why'))}</h4>
-              <ul class="detail-list plus">${reasons}</ul>
-            </div>
-            <div class="detail-block">
-              <h4>${escapeHTML(t(L, 'detail.caveats'))}</h4>
-              ${caveatsBlock}
-            </div>
-          </div>
-          <aside class="detail-side">
-            <div class="weight-box">
-              <span>${escapeHTML(t(L, 'detail.weight', { label: c.priorities[analysis.scenario.priority].label }))}</span>
-              ${weightRows}
-            </div>
-            ${hexBox}
-            ${compareNote}
-            <div class="detail-actions">
-              <button type="button" class="btn btn-small btn-ghost" data-action="edit" data-id="${escapeHTML(w.id)}">${escapeHTML(t(L, 'detail.edit'))}</button>
-              <button type="button" class="btn btn-small btn-ghost-danger" data-action="delete" data-id="${escapeHTML(w.id)}">${escapeHTML(t(L, 'detail.delete'))}</button>
-            </div>
-          </aside>
-        </div>
-      </div>
-    </details>`;
+function onResourceChange(skip = null) {
+  state.resources = normalizeResources(state.resources);
+  saveState(state);
+  syncResourceInputs(skip);
+  paint();
 }
-
-function pctExpiring(key) {
-  const c = copy();
-  return (c.expiring[key] || c.expiring.open).label;
-}
-
-function renderMatrix(results) {
-  const L = lang();
-  const c = copy();
-  const rows = results
-    .map((r) => {
-      const cat = c.categories[r.wish.category];
-      const share = r.overBudget
-        ? r.priceShare === null
-          ? t(L, 'pct.over')
-          : t(L, 'pct.overShort', { pct: Math.round(r.priceShare * 100) })
-        : `${Math.round((r.priceShare || 0) * 100)}%`;
-      return `
-        <tr class="${r.rank === 1 ? 'is-top' : ''} ${r.overBudget ? 'is-over' : ''}">
-          <td class="m-rank">${pad2(r.rank)}</td>
-          <td><span class="m-wish">${escapeHTML(r.wish.title)}</span><span class="m-sub">${escapeHTML(cat.label)} · ¥${fmtMoney(r.wish.price, L)}</span></td>
-          <td class="m-num m-score">${r.score.toFixed(1)}</td>
-          <td class="m-num">${r.subs.now.toFixed(1)}</td>
-          <td class="m-num">${r.subs.mid.toFixed(1)}</td>
-          <td class="m-num">${r.subs.long.toFixed(1)}</td>
-          <td class="m-num ${r.overBudget ? 'm-over' : ''}">${escapeHTML(share)}</td>
-          <td class="m-num">${r.wish.ease}/10</td>
-          <td class="m-num">${r.wish.alignment}/10</td>
-        </tr>`;
-    })
-    .join('');
-
-  return `
-    <div class="matrix-wrap">
-      <table class="matrix">
-        <thead>
-          <tr>
-            <th>#</th><th>${escapeHTML(t(L, 'matrix.wish'))}</th><th>${escapeHTML(t(L, 'matrix.total'))}</th><th>${escapeHTML(t(L, 'matrix.now'))}</th><th>${escapeHTML(t(L, 'matrix.mid'))}</th><th>${escapeHTML(t(L, 'matrix.long'))}</th><th>${escapeHTML(t(L, 'matrix.budget'))}</th><th>${escapeHTML(t(L, 'matrix.ease'))}</th><th>${escapeHTML(t(L, 'matrix.align'))}</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
-}
-
-/* --------------------------------------------------------------------------
-   Mystic readout
-   -------------------------------------------------------------------------- */
-
-function renderMystic() {
-  const L = lang();
-  if (!state.scenario.mystic) {
-    els.mysticReadout.hidden = true;
-    els.mysticReadout.innerHTML = '';
-    return;
-  }
-
-  els.mysticReadout.hidden = false;
-  const top = analysis.results[0];
-
-  if (!top) {
-    els.mysticReadout.innerHTML = `<p class="hex-empty">${escapeHTML(t(L, 'mystic.empty'))}</p>`;
-    return;
-  }
-
-  const hex = top.hexagram;
-  els.mysticReadout.innerHTML = `
-    <div class="mystic-readout-inner">
-      <div class="hex-lines" aria-hidden="true">${yaoHTML(hex)}</div>
-      <div class="hex-copy">
-        <div class="hex-top">
-          <span class="hex-tier">${escapeHTML(hex.tierLabel)}</span>
-          <strong>${escapeHTML(hex.name)}</strong>
-          <span class="hex-fate">${top.fortune >= 0 ? '+' : ''}${top.fortune.toFixed(1)}</span>
-        </div>
-        <p>${escapeHTML(hex.phrase)}</p>
-      </div>
-    </div>
-    <div class="mystic-actions">
-      <span class="hex-target">${escapeHTML(t(L, 'mystic.target', { title: truncate(top.wish.title, 12) }))}</span>
-      <button type="button" class="btn btn-text btn-small" data-action="draw">${escapeHTML(t(L, 'mystic.draw'))}</button>
-    </div>`;
-}
-
-/* --------------------------------------------------------------------------
-   Wish dialog
-   -------------------------------------------------------------------------- */
 
 function syncWishChips() {
-  $$('button[data-category]', els.wishCategoryChips).forEach((btn) => {
+  els.wishCategoryChips.querySelectorAll('button[data-category]').forEach((btn) => {
     btn.setAttribute('aria-checked', String(btn.dataset.category === ui.draftCategory));
   });
-  $$('button[data-expiring]', els.wishExpiringSeg).forEach((btn) => {
-    btn.setAttribute('aria-checked', String(btn.dataset.expiring === ui.draftExpiring));
-  });
 }
 
-function fillWishSliders(draft) {
-  const pairs = [
-    ['joy', els.wishJoy, els.wishJoyOut],
-    ['lasting', els.wishLasting, els.wishLastingOut],
-    ['ease', els.wishEase, els.wishEaseOut],
-    ['alignment', els.wishAlignment, els.wishAlignmentOut],
-  ];
-  for (const [key, input, output] of pairs) {
-    input.value = String(draft[key]);
-    output.textContent = String(draft[key]);
-    setRangeFill(input);
-  }
-}
-
-function readWishForm() {
-  return {
-    title: els.wishTitle.value.trim().slice(0, 40),
-    category: ui.draftCategory,
-    price: Math.max(0, Math.round(Number(els.wishPrice.value) || 0)),
-    joy: Number(els.wishJoy.value),
-    lasting: Number(els.wishLasting.value),
-    ease: Number(els.wishEase.value),
-    alignment: Number(els.wishAlignment.value),
-    expiring: ui.draftExpiring,
-  };
-}
-
-function updateWishPreview() {
-  const L = lang();
-  const c = copy();
-  const draft = readWishForm();
-  if (!draft.title) {
-    els.previewScore.textContent = t(L, 'wish.previewEmpty');
-    els.previewScore.classList.add('is-empty');
-    els.previewMeta.textContent = t(L, 'wish.liveEmpty');
-    els.previewRank.textContent = '';
+function openWishDialog(id = null) {
+  const wish = id ? state.wishes.find((w) => w.id === id) : null;
+  if (id && !wish) {
+    toast(tr('toast.wishGone'));
     return;
   }
-
-  const others = localizedWishes().filter((w) => w.id !== ui.editingId);
-  const draftWish = {
-    ...draft,
-    id: ui.editingId || '__draft__',
-    createdAt: new Date().toISOString(),
-  };
-  const single = scoreWish(draftWish, state.scenario, L);
-
-  els.previewScore.classList.remove('is-empty');
-  els.previewScore.textContent = single.score.toFixed(1);
-  const shareText = single.overBudget
-    ? t(L, 'wish.previewOver')
-    : draft.price === 0
-      ? t(L, 'wish.previewFree')
-      : t(L, 'pct.share', { pct: Math.round((single.priceShare || 0) * 100) });
-  els.previewMeta.textContent = `${c.categories[draft.category].label} · ¥${fmtMoney(draft.price, L)} · ${shareText}`;
-
-  if (!others.length) {
-    els.previewRank.textContent = t(L, 'preview.only');
-    return;
-  }
-
-  const combined = scoreAll([...others, draftWish], state.scenario, L);
-  const dr = combined.results.find((r) => r.wish.id === draftWish.id);
-  const top = combined.results[0];
-  if (dr.rank === 1) {
-    const runner = combined.results[1];
-    const gap = runner ? dr.score - runner.score : 0;
-    els.previewRank.textContent = t(L, 'preview.rank1', { gap: gap.toFixed(1) });
-  } else {
-    els.previewRank.textContent = t(L, 'preview.rankN', {
-      rank: dr.rank,
-      gap: (top.score - dr.score).toFixed(1),
-    });
-  }
-}
-
-function openWishDialog(wishId = null) {
-  ui.editingId = wishId;
-  const L = lang();
-  const existing = wishId ? state.wishes.find((w) => w.id === wishId) : null;
-  const draft = existing ? { ...existing } : createDefaultWishDraft();
-
-  els.wishDialogTitle.textContent = t(L, existing ? 'wish.editTitle' : 'wish.newTitle');
-  els.wishSubmitBtn.textContent = t(L, existing ? 'wish.submitSave' : 'wish.submitAdd');
-  els.wishTitle.value = existing ? displayWishTitle(existing, L) : '';
-  els.wishTitleError.hidden = true;
-  els.wishPrice.value = String(draft.price ?? 0);
+  ui.editingWishId = wish?.id || null;
+  const draft = wish
+    ? { ...wish, title: wishTitle(wish), need: wishNeed(wish) }
+    : createDefaultWishDraft();
   ui.draftCategory = draft.category || 'experience';
-  ui.draftExpiring = draft.expiring || 'open';
-
+  els.wishDialogTitle.textContent = tr(wish ? 'wish.editTitle' : 'wish.newTitle');
+  els.wishSubmitBtn.textContent = tr(wish ? 'wish.save' : 'wish.submit');
+  els.wishTitle.value = draft.title || '';
+  els.wishMoney.value = String(draft.money ?? 500);
+  els.wishHours.value = String(draft.hours ?? 4);
+  els.wishEnergy.value = String(draft.energy ?? 3);
+  els.wishEnergyOut.textContent = `${draft.energy ?? 3} / 5`;
+  els.wishNeed.value = draft.need || '';
+  els.wishTitleError.hidden = true;
   syncWishChips();
-  fillWishSliders(draft);
-  updateWishPreview();
-
   if (!els.wishDialog.open) els.wishDialog.showModal();
-  window.requestAnimationFrame(() => {
+  setTimeout(() => {
     els.wishTitle.focus();
-    els.wishTitle.select();
-  });
+    els.wishTitle.select?.();
+  }, 30);
 }
 
-/* --------------------------------------------------------------------------
-   Actions
-   -------------------------------------------------------------------------- */
-
-function lockDecision() {
-  const top = analysis.results[0];
-  if (!top) return;
-  state.decision = {
-    wishId: top.wish.id,
-    title: top.wish.title,
-    score: top.score,
-    lockedAt: new Date().toISOString(),
-  };
-  saveState(state);
-  render();
-  openCertificate(top.wish.id);
-  toast(t(lang(), 'toast.locked', { title: top.wish.title }));
+function readNumber(input, fallback) {
+  const n = Number(input.value);
+  return Number.isFinite(n) ? n : fallback;
 }
 
-function unlockDecision() {
-  if (!state.decision) return;
-  state.decision = null;
-  saveAndRender();
-  toast(t(lang(), 'toast.unlocked'));
-}
-
-function openCertificate(wishId = state.decision?.wishId) {
-  if (!wishId) return;
-  const result = analysis.results.find((r) => r.wish.id === wishId);
-  if (!result) {
-    toast(t(lang(), 'toast.wishGone'));
+function openDecisionDialog(id) {
+  const item = analysis.byId[id];
+  if (!item) {
+    toast(tr('toast.wishGone'));
     return;
   }
-  ui.certResultId = result.wish.id;
-  const date = state.decision?.wishId === result.wish.id ? state.decision.lockedAt : new Date();
+  ui.decisionWishId = id;
+  els.decisionReason.value = state.decision?.wishId === id ? state.decision.reason : '';
+  renderDecisionSummary(id);
+  if (!els.decisionDialog.open) els.decisionDialog.showModal();
+  setTimeout(() => els.decisionReason.focus(), 30);
+}
+
+function renderDecisionSummary(id) {
+  const item = analysis.byId[id];
+  if (!item) return;
+  const need = wishNeed(item.wish);
+  const left = item.fits
+    ? `${signedMoney(item.remaining.money)} · ${signedHours(item.remaining.hours)} · ${signedEnergy(item.remaining.energy)}`
+    : tr('ledger.leftNone');
+  els.decisionSummary.innerHTML = `
+    <div class="decision-summary-top">
+      <span class="tag">${esc(catLabel(item.wish.category))}</span>
+      <span class="decision-choice-label">${esc(tr('ledger.choose'))}</span>
+    </div>
+    <h3>${esc(wishTitle(item.wish))}</h3>
+    ${need ? `<p class="decision-need">${esc(tr('ledger.needPrefix'))}${esc(need)}</p>` : ''}
+    <div class="decision-metrics">
+      <div><small>${esc(tr('compare.money'))}</small><strong>${esc(money(item.cost.money))}</strong></div>
+      <div><small>${esc(tr('compare.hours'))}</small><strong>${esc(hours(item.cost.hours))}</strong></div>
+      <div><small>${esc(tr('compare.energy'))}</small><strong>${esc(energyShort(item.cost.energy))}</strong></div>
+    </div>
+    <p class="decision-left"><span>${esc(tr('ledger.leftLabel'))}</span><strong>${esc(left)}</strong></p>
+    ${item.fits ? '' : `<p class="decision-warn">${esc(tr('decision.overNotice', { detail: exceedsDetail(item.cost, available()) }))}</p>`}`;
+}
+
+function openCertificate() {
+  if (!state.decision) return;
+  const item = analysis.byId[state.decision.wishId];
+  if (!item) {
+    toast(tr('toast.wishGone'));
+    return;
+  }
   renderCertificate(els.certCanvas, {
-    result,
-    scenario: analysis.scenario,
-    verdict: analysis.verdict,
-    date,
+    item,
+    allItems: analysis.items,
+    decision: state.decision,
+    date: state.decision.lockedAt,
     lang: lang(),
   });
   if (!els.certDialog.open) els.certDialog.showModal();
 }
 
-async function copySummary() {
-  const text = buildSummaryText(analysis);
-  if (!text) return;
-  const ok = await copyText(text);
-  if (ok) {
-    toast(t(lang(), 'toast.copied'));
-    return;
-  }
+function openCopyFallback(text) {
+  els.copyTitle.textContent = tr('copy.title');
   els.copyText.value = text;
   if (!els.copyDialog.open) els.copyDialog.showModal();
-  window.requestAnimationFrame(() => {
+  setTimeout(() => {
     els.copyText.focus();
     els.copyText.select();
-  });
-  toast(t(lang(), 'toast.copyFailed'));
+    toast(tr('toast.copyFailed'));
+  }, 60);
+}
+
+async function copyDecisionText() {
+  if (!state.decision) return;
+  const text = buildDecisionRecordText(analysis, state.decision, lang());
+  if (!text) return;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      toast(tr('toast.copied'));
+      return;
+    }
+  } catch {
+    /* fall through to manual copy */
+  }
+  openCopyFallback(text);
 }
 
 async function deleteWish(id) {
   const wish = state.wishes.find((w) => w.id === id);
-  if (!wish) return;
-  const L = lang();
-  const title = displayWishTitle(wish, L);
-  const locked = state.decision?.wishId === id;
+  if (!wish) {
+    toast(tr('toast.wishGone'));
+    return;
+  }
+  const hasDecision = state.decision?.wishId === id;
   const ok = await askConfirm({
-    title: t(L, 'confirm.delete.title'),
-    body: t(L, 'confirm.delete.body', {
-      title,
-      extra: locked ? t(L, 'confirm.delete.extra') : '',
+    title: tr('confirm.delete.title'),
+    body: tr('confirm.delete.body', {
+      title: wishTitle(wish),
+      extra: hasDecision ? tr('confirm.delete.extra') : '',
     }),
-    confirmLabel: t(L, 'confirm.delete.ok'),
+    confirmLabel: tr('confirm.delete.ok'),
   });
   if (!ok) return;
   state.wishes = state.wishes.filter((w) => w.id !== id);
-  if (locked) state.decision = null;
-  ui.expanded.delete(id);
-  saveAndRender();
-  toast(t(L, 'toast.removed', { title }));
+  state.compare = state.compare.filter((x) => x !== id);
+  if (hasDecision) state.decision = null;
+  ui.coin = null;
+  saveState(state);
+  paint();
+  toast(tr('toast.removed', { title: wishTitle(wish) }));
 }
 
 async function clearAll() {
-  const L = lang();
   if (!state.wishes.length) {
-    toast(t(L, 'toast.poolEmpty'));
+    toast(tr('toast.poolEmpty'));
     return;
   }
   const ok = await askConfirm({
-    title: t(L, 'confirm.clear.title'),
-    body: t(L, 'confirm.clear.body'),
-    confirmLabel: t(L, 'confirm.clear.ok'),
+    title: tr('confirm.clear.title'),
+    body: tr('confirm.clear.body'),
+    confirmLabel: tr('confirm.clear.ok'),
   });
   if (!ok) return;
   state.wishes = [];
+  state.compare = [];
   state.decision = null;
-  ui.expanded.clear();
-  saveAndRender();
-  toast(t(L, 'toast.cleared'));
+  ui.coin = null;
+  saveState(state);
+  paint();
+  toast(tr('toast.cleared'));
 }
 
 async function resetToSample() {
-  const L = lang();
-  const hasCustom = state.wishes.some((w) => !w.sample) || state.wishes.length === 0;
-  if (hasCustom || state.wishes.length) {
-    if (hasCustom) {
-      const ok = await askConfirm({
-        title: t(L, 'confirm.reset.title'),
-        body: t(L, 'confirm.reset.body'),
-        confirmLabel: t(L, 'confirm.reset.ok'),
-      });
-      if (!ok) return;
-    }
+  const pristine =
+    state.wishes.length === 5 &&
+    state.wishes.every((w) => w.sample) &&
+    state.compare.length === 2 &&
+    !state.decision &&
+    state.resources.budget === 8000 &&
+    state.resources.hours === 40 &&
+    state.resources.energy === 10;
+  if (pristine) {
+    toast(tr('toast.sampleHint'));
+    document.getElementById('pool')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
   }
-  state = { ...resetSampleState(L), persisted: state.persisted };
-  ui.expanded.clear();
-  ui.view = 'ledger';
-  saveAndRender();
-  toast(t(L, 'toast.sampleRestored'));
-}
-
-function syncLangSwitch() {
-  if (!els.langSwitch) return;
-  $$('button[data-lang]', els.langSwitch).forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang()));
+  const ok = await askConfirm({
+    title: tr('confirm.reset.title'),
+    body: tr('confirm.reset.body'),
+    confirmLabel: tr('confirm.reset.ok'),
   });
+  if (!ok) return;
+  const next = resetSampleState(lang());
+  state.resources = next.resources;
+  state.wishes = next.wishes;
+  state.compare = next.compare;
+  state.decision = null;
+  state.lang = next.lang;
+  ui.coin = null;
+  saveState(state);
+  paint({ syncControls: true });
+  toast(tr('toast.sampleRestored'));
 }
 
-function setLanguage(nextLang) {
-  const locale = nextLang === 'en' ? 'en' : 'zh';
-  if (locale === lang()) return;
-  state.lang = locale;
-  if (state.decision) {
-    const decisionWish = state.wishes.find((w) => w.id === state.decision.wishId);
-    if (decisionWish) state.decision.title = displayWishTitle(decisionWish, locale);
-  }
-  applyI18n(locale);
-  syncLangSwitch();
-  saveAndRender();
+async function unlockDecision() {
+  if (!state.decision) return;
+  const ok = await askConfirm({
+    title: tr('confirm.change.title'),
+    body: tr('confirm.change.body'),
+    confirmLabel: tr('confirm.change.ok'),
+  });
+  if (!ok) return;
+  state.decision = null;
+  saveState(state);
+  paint();
+}
+
+function flipCoin() {
+  const [aId, bId] = state.compare;
+  const pair = comparePair(analysis, aId, bId);
+  if (!pair) return;
+  const side = coinFlip();
+  ui.coin = { side, pairKey: `${aId}|${bId}` };
+  renderResults();
+}
+
+function setLanguage(next) {
+  if (next !== 'zh' && next !== 'en') return;
+  if (state.lang === next) return;
+  state.lang = next;
+  saveState(state);
+  if (els.toastStack) els.toastStack.innerHTML = '';
+  paint({ staticCopy: true, syncControls: true });
   if (els.wishDialog.open) {
-    els.wishDialogTitle.textContent = t(locale, ui.editingId ? 'wish.editTitle' : 'wish.newTitle');
-    els.wishSubmitBtn.textContent = t(locale, ui.editingId ? 'wish.submitSave' : 'wish.submitAdd');
-    updateWishPreview();
+    els.wishDialogTitle.textContent = tr(ui.editingWishId ? 'wish.editTitle' : 'wish.newTitle');
+    els.wishSubmitBtn.textContent = tr(ui.editingWishId ? 'wish.save' : 'wish.submit');
   }
-  if (els.certDialog.open && ui.certResultId) openCertificate(ui.certResultId);
-  toast(t(locale, locale === 'en' ? 'toast.langEn' : 'toast.langZh'));
+  if (els.decisionDialog.open && ui.decisionWishId) renderDecisionSummary(ui.decisionWishId);
+  if (els.certDialog.open) openCertificate();
+  if (els.copyDialog.open) {
+    els.copyText.value = state.decision ? buildDecisionRecordText(analysis, state.decision, lang()) : '';
+  }
+  toast(tr(next === 'en' ? 'toast.langEn' : 'toast.langZh'));
 }
 
-/* --------------------------------------------------------------------------
-   Event wiring
-   -------------------------------------------------------------------------- */
+function bindEvents() {
+  els.headerAddBtn.addEventListener('click', () => openWishDialog());
+  els.sideAddBtn.addEventListener('click', () => openWishDialog());
+  els.heroSampleBtn.addEventListener('click', resetToSample);
+  els.resetSampleBtn.addEventListener('click', resetToSample);
+  els.clearBtn.addEventListener('click', clearAll);
 
-els.headerAddBtn.addEventListener('click', () => openWishDialog());
-els.sideAddBtn.addEventListener('click', () => openWishDialog());
+  els.langSwitch.addEventListener('click', (event) => {
+    const btn = event.target.closest('.lang-btn');
+    if (!btn) return;
+    setLanguage(btn.dataset.lang);
+  });
 
-els.langSwitch?.addEventListener('click', (event) => {
-  const btn = event.target.closest('button[data-lang]');
-  if (!btn) return;
-  setLanguage(btn.dataset.lang);
-});
+  els.budgetInput.addEventListener('input', () => {
+    state.resources = { ...state.resources, budget: readNumber(els.budgetInput, 0) };
+    onResourceChange('budgetInput');
+  });
+  els.budgetInput.addEventListener('blur', () => syncResourceInputs());
+  els.budgetRange.addEventListener('input', () => {
+    state.resources = { ...state.resources, budget: readNumber(els.budgetRange, 0) };
+    onResourceChange('budgetRange');
+  });
+  els.hoursInput.addEventListener('input', () => {
+    state.resources = { ...state.resources, hours: readNumber(els.hoursInput, 0) };
+    onResourceChange('hoursInput');
+  });
+  els.hoursInput.addEventListener('blur', () => syncResourceInputs());
+  els.hoursRange.addEventListener('input', () => {
+    state.resources = { ...state.resources, hours: readNumber(els.hoursRange, 0) };
+    onResourceChange('hoursRange');
+  });
+  els.energyInput.addEventListener('input', () => {
+    state.resources = { ...state.resources, energy: readNumber(els.energyInput, 10) };
+    onResourceChange('energyInput');
+  });
 
-els.heroSampleBtn.addEventListener('click', () => {
-  const allSample = state.wishes.length > 0 && state.wishes.every((w) => w.sample);
-  if (allSample) {
-    $('#verdict').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast(t(lang(), 'toast.sampleHint'));
-  } else {
-    resetToSample();
-  }
-});
-
-els.budgetInput.addEventListener('input', () => {
-  const raw = els.budgetInput.value.trim();
-  const value = raw === '' ? 0 : Math.max(0, Math.min(99999999, Math.round(Number(raw) || 0)));
-  state.scenario.budget = value;
-  els.budgetRange.value = String(Math.min(30000, value));
-  setRangeFill(els.budgetRange);
-  saveAndRender({ syncControls: false });
-});
-
-els.budgetInput.addEventListener('blur', () => {
-  els.budgetInput.value = String(state.scenario.budget);
-});
-
-els.budgetRange.addEventListener('input', () => {
-  state.scenario.budget = Number(els.budgetRange.value);
-  els.budgetInput.value = String(state.scenario.budget);
-  setRangeFill(els.budgetRange);
-  saveAndRender({ syncControls: false });
-});
-
-els.energyInput.addEventListener('input', () => {
-  state.scenario.energy = Number(els.energyInput.value);
-  els.energyOut.textContent = `${state.scenario.energy} / 10`;
-  els.energyHint.textContent = energyWord(state.scenario.energy);
-  setRangeFill(els.energyInput);
-  saveAndRender({ syncControls: false });
-});
-
-els.priorityChips.addEventListener('click', (event) => {
-  const btn = event.target.closest('button[data-priority]');
-  if (!btn) return;
-  state.scenario.priority = btn.dataset.priority;
-  saveAndRender();
-});
-
-els.opportunitySeg.addEventListener('click', (event) => {
-  const btn = event.target.closest('button[data-opportunity]');
-  if (!btn) return;
-  state.scenario.opportunity = btn.dataset.opportunity;
-  saveAndRender();
-});
-
-els.mysticToggle.addEventListener('change', () => {
-  state.scenario.mystic = els.mysticToggle.checked;
-  saveAndRender();
-});
-
-els.mysticReadout.addEventListener('click', (event) => {
-  const btn = event.target.closest('[data-action="draw"]');
-  if (!btn) return;
-  state.scenario.mysticNonce += 1;
-  saveAndRender();
-  const top = analysis.results[0];
-  if (top?.hexagram) {
-    toast(
-      t(lang(), 'toast.draw', {
-        name: top.hexagram.name,
-        tier: top.hexagram.tierLabel,
-      }),
-    );
-  }
-});
-
-els.resetSampleBtn.addEventListener('click', resetToSample);
-els.clearBtn.addEventListener('click', clearAll);
-
-els.results.addEventListener('click', (event) => {
-  const viewBtn = event.target.closest('[data-view]');
-  if (viewBtn) {
-    ui.view = viewBtn.dataset.view;
-    renderResults();
-    return;
-  }
-  const actionBtn = event.target.closest('[data-action]');
-  if (!actionBtn) return;
-  const action = actionBtn.dataset.action;
-  const id = actionBtn.dataset.id;
-
-  switch (action) {
-    case 'add':
+  els.results.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id = btn.closest('[data-id]')?.dataset.id;
+    if (action === 'open-add') {
       openWishDialog();
-      break;
-    case 'reset-sample':
-      resetToSample();
-      break;
-    case 'clear':
-      clearAll();
-      break;
-    case 'lock':
-      lockDecision();
-      break;
-    case 'unlock':
-      unlockDecision();
-      break;
-    case 'view-cert':
-      openCertificate();
-      break;
-    case 'copy':
-      copySummary();
-      break;
-    case 'edit':
+    } else if (action === 'toggle-compare' && id) {
+      state.compare = toggleCompare(state.compare, id);
+      ui.coin = null;
+      saveState(state);
+      paint();
+    } else if (action === 'edit' && id) {
       openWishDialog(id);
-      break;
-    case 'delete':
+    } else if (action === 'delete' && id) {
       deleteWish(id);
-      break;
-    default:
-      break;
-  }
-});
-
-els.results.addEventListener(
-  'toggle',
-  (event) => {
-    const row = event.target.closest?.('details.wish-row');
-    if (!row) return;
-    if (row.open) ui.expanded.add(row.dataset.id);
-    else ui.expanded.delete(row.dataset.id);
-  },
-  true,
-);
-
-// Wish dialog events
-els.wishCategoryChips.addEventListener('click', (event) => {
-  const btn = event.target.closest('button[data-category]');
-  if (!btn) return;
-  ui.draftCategory = btn.dataset.category;
-  syncWishChips();
-  updateWishPreview();
-});
-
-els.wishExpiringSeg.addEventListener('click', (event) => {
-  const btn = event.target.closest('button[data-expiring]');
-  if (!btn) return;
-  ui.draftExpiring = btn.dataset.expiring;
-  syncWishChips();
-  updateWishPreview();
-});
-
-els.wishForm.addEventListener('input', (event) => {
-  const target = event.target;
-  if (target.id === 'wishTitle') {
-    els.wishTitleError.hidden = true;
-  }
-  const outMap = {
-    wishJoy: els.wishJoyOut,
-    wishLasting: els.wishLastingOut,
-    wishEase: els.wishEaseOut,
-    wishAlignment: els.wishAlignmentOut,
-  };
-  if (outMap[target.id]) {
-    outMap[target.id].textContent = target.value;
-    setRangeFill(target);
-  }
-  updateWishPreview();
-});
-
-els.wishForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const draft = readWishForm();
-  if (!draft.title) {
-    els.wishTitleError.hidden = false;
-    els.wishTitle.focus();
-    return;
-  }
-
-  let message;
-  if (ui.editingId) {
-    const idx = state.wishes.findIndex((w) => w.id === ui.editingId);
-    if (idx >= 0) {
-      state.wishes[idx] = {
-        ...state.wishes[idx],
-        ...draft,
-        sample: false,
-      };
+    } else if (action === 'choose' && id) {
+      openDecisionDialog(id);
+    } else if (action === 'open-record') {
+      openCertificate();
+    } else if (action === 'unlock') {
+      unlockDecision();
+    } else if (action === 'clear-compare') {
+      state.compare = [];
+      ui.coin = null;
+      saveState(state);
+      paint();
+    } else if (action === 'coin-flip') {
+      flipCoin();
     }
-    message = t(lang(), 'toast.updated', { title: draft.title });
-  } else {
-    const id = `wish-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    state.wishes.push({
-      ...draft,
-      id,
-      createdAt: new Date().toISOString(),
+  });
+
+  els.wishCategoryChips.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-category]');
+    if (!btn) return;
+    ui.draftCategory = btn.dataset.category;
+    syncWishChips();
+  });
+  els.wishEnergy.addEventListener('input', () => {
+    els.wishEnergyOut.textContent = `${els.wishEnergy.value} / 5`;
+  });
+  els.wishTitle.addEventListener('input', () => {
+    if (els.wishTitle.value.trim()) els.wishTitleError.hidden = true;
+  });
+  els.wishForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const title = els.wishTitle.value.trim();
+    if (!title) {
+      els.wishTitleError.hidden = false;
+      els.wishTitle.focus();
+      return;
+    }
+    const existing = ui.editingWishId ? state.wishes.find((w) => w.id === ui.editingWishId) : null;
+    const draft = normalizeWish({
+      id: existing?.id || undefined,
+      title,
+      category: ui.draftCategory || 'experience',
+      money: readNumber(els.wishMoney, 0),
+      hours: readNumber(els.wishHours, 0),
+      energy: readNumber(els.wishEnergy, 3),
+      need: els.wishNeed.value.trim(),
+      createdAt: existing?.createdAt || new Date().toISOString(),
       sample: false,
     });
-    message = t(lang(), 'toast.added', { title: draft.title });
-  }
-
-  const editedId = ui.editingId;
-  els.wishDialog.close();
-  ui.editingId = null;
-  saveState(state);
-  render();
-
-  if (editedId && state.decision?.wishId === editedId) {
-    const updated = analysis.results.find((r) => r.wish.id === editedId);
-    if (updated) {
-      state.decision.title = updated.wish.title;
-      state.decision.score = updated.score;
-      saveState(state);
+    if (existing) {
+      state.wishes = state.wishes.map((w) => (w.id === existing.id ? draft : w));
+      toast(tr('toast.updated', { title: wishTitle(draft) }));
+    } else {
+      state.wishes.push(draft);
+      if (state.compare.length < 2) state.compare.push(draft.id);
+      toast(tr('toast.added', { title: wishTitle(draft) }));
     }
-  }
+    state.compare = state.compare.filter((id, idx, arr) => state.wishes.some((w) => w.id === id) && arr.indexOf(id) === idx).slice(0, 2);
+    ui.coin = null;
+    els.wishDialog.close();
+    saveState(state);
+    paint();
+  });
+  els.wishDialog.addEventListener('close', () => {
+    ui.editingWishId = null;
+  });
 
-  toast(message);
-  if (window.matchMedia('(max-width: 1020px)').matches) {
-    $('#verdict').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-});
+  els.decisionForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const id = ui.decisionWishId;
+    const item = analysis.byId[id];
+    if (!item) {
+      toast(tr('toast.wishGone'));
+      els.decisionDialog.close();
+      return;
+    }
+    state.decision = {
+      wishId: id,
+      reason: els.decisionReason.value.trim().slice(0, 160),
+      lockedAt: new Date().toISOString(),
+    };
+    els.decisionDialog.close();
+    saveState(state);
+    paint();
+    toast(tr('toast.decisionSaved'));
+    openCertificate();
+  });
 
-els.wishDialog.addEventListener('close', () => {
-  ui.editingId = null;
-});
+  els.downloadCertBtn.addEventListener('click', async () => {
+    if (!state.decision) return;
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      await downloadCanvas(els.certCanvas, `wish-list-tradeoff-${day}.png`);
+      toast(tr('toast.savedImg'));
+    } catch {
+      toast(tr('toast.imgFail'));
+    }
+  });
+  els.copyRecordBtn.addEventListener('click', copyDecisionText);
 
-document.addEventListener('click', (event) => {
-  const closer = event.target.closest('[data-close]');
-  if (!closer) return;
-  const dialog = document.getElementById(closer.dataset.close);
-  if (dialog?.open) dialog.close();
-});
+  document.addEventListener('click', (event) => {
+    const closer = event.target.closest('[data-close]');
+    if (!closer) return;
+    const dialog = document.getElementById(closer.dataset.close);
+    if (dialog && dialog.open) dialog.close();
+  });
 
-els.downloadCertBtn.addEventListener('click', async () => {
-  const L = lang();
-  const result = analysis.results.find((r) => r.wish.id === ui.certResultId);
-  const base = `Wish-List-${L === 'en' ? 'verdict' : '裁决书'}`;
-  const safeTitle = result ? result.wish.title.replace(/[\\/:*?"<>|]/g, '').trim() : '';
-  const name = `${base}${safeTitle ? `-${safeTitle}` : ''}.png`;
-  const ok = await downloadCanvas(els.certCanvas, name);
-  toast(t(L, ok ? 'toast.savedImg' : 'toast.imgFail'));
-});
-
-// Backdrop click closes wish / certificate dialogs.
-for (const dialog of [els.wishDialog, els.certDialog, els.copyDialog]) {
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
+  document.querySelectorAll('dialog.modal').forEach((dialog) => {
+    if (dialog.id === 'confirmDialog') return;
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
   });
 }
 
-/* --------------------------------------------------------------------------
-   Boot
-   -------------------------------------------------------------------------- */
-
-applyI18n(lang());
-syncLangSwitch();
-render();
-window.requestAnimationFrame(() => document.body.classList.add('is-ready'));
-
-if (!state.persisted) {
-  window.setTimeout(() => toast(t(lang(), 'toast.storage')), 800);
-}
+bindEvents();
+paint({ staticCopy: true, syncControls: true });
+const saved = saveState(state);
+if (saved === false) toast(tr('toast.storage'));

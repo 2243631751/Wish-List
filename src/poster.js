@@ -1,6 +1,5 @@
-import { fmtMoney, fmtDate, fmtPct } from './format.js';
-import { getCopy, normalizeLang } from './copy.js';
-import { linesTopDown } from './hexagram.js';
+import { fmtDate, fmtMoney, fmtSignedMoney } from './format.js';
+import { getCopy, normalizeLang, displayWishNeed, displayWishTitle } from './copy.js';
 
 const W = 1080;
 const H = 1440;
@@ -12,12 +11,10 @@ const MONO = '"Cascadia Mono", "SFMono-Regular", "Consolas", monospace';
 const INK = '#1b1814';
 const INK_SOFT = '#4b443a';
 const MUTED = '#817768';
-const FAINT = '#a69c8b';
 const LINE = '#d9cfbd';
 const LINE_STRONG = '#bdb09a';
 const CINNABAR = '#cf3c24';
-const MOSS = '#2f5747';
-const GOLD = '#b4862f';
+const CARD = '#fbf7ee';
 const PAPER = '#f4efe4';
 
 function seededRandom(seed) {
@@ -110,15 +107,11 @@ function drawCornerTicks(ctx, inset, len) {
   ctx.save();
   ctx.strokeStyle = CINNABAR;
   ctx.lineWidth = 2;
-  const x1 = inset;
-  const y1 = inset;
-  const x2 = W - inset;
-  const y2 = H - inset;
   const corners = [
-    [x1, y1, 1, 1],
-    [x2, y1, -1, 1],
-    [x1, y2, 1, -1],
-    [x2, y2, -1, -1],
+    [inset, inset, 1, 1],
+    [W - inset, inset, -1, 1],
+    [inset, H - inset, 1, -1],
+    [W - inset, H - inset, -1, -1],
   ];
   for (const [x, y, dx, dy] of corners) {
     ctx.beginPath();
@@ -130,7 +123,7 @@ function drawCornerTicks(ctx, inset, len) {
   ctx.restore();
 }
 
-function drawSeal(ctx, x, y, size) {
+function drawSeal(ctx, x, y, size, copy) {
   ctx.save();
   ctx.translate(x + size / 2, y + size / 2);
   ctx.rotate((-6 * Math.PI) / 180);
@@ -143,50 +136,76 @@ function drawSeal(ctx, x, y, size) {
   ctx.strokeRect(size * 0.085, size * 0.085, size * 0.83, size * 0.83);
 
   ctx.fillStyle = CINNABAR;
-  ctx.font = `700 ${Math.round(size * 0.3)}px ${SERIF}`;
+  const top = copy.poster.sealTop;
+  const bottom = copy.poster.sealBottom;
+  const isEn = top.length > 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const rightX = size * 0.685;
-  const leftX = size * 0.315;
-  ctx.fillText('愿', rightX, size * 0.315);
-  ctx.fillText('望', rightX, size * 0.705);
-  ctx.fillText('裁', leftX, size * 0.315);
-  ctx.fillText('决', leftX, size * 0.705);
+  if (isEn) {
+    ctx.font = `700 ${Math.round(size * 0.22)}px ${MONO}`;
+    ctx.fillText(top, size / 2, size * 0.34);
+    ctx.fillText(bottom, size / 2, size * 0.68);
+  } else {
+    ctx.font = `700 ${Math.round(size * 0.31)}px ${SERIF}`;
+    ctx.fillText(top, size / 2, size * 0.33);
+    ctx.fillText(bottom, size / 2, size * 0.69);
+  }
   ctx.restore();
 }
 
-function drawYao(ctx, lines, x, y, width) {
-  const gap = 7;
-  const barH = 5;
-  lines.forEach((solid, i) => {
-    const yy = y + i * (barH + gap);
-    ctx.fillStyle = GOLD;
-    if (solid) {
-      ctx.fillRect(x, yy, width, barH);
-    } else {
-      const half = (width - 10) / 2;
-      ctx.fillRect(x, yy, half, barH);
-      ctx.fillRect(x + half + 10, yy, half, barH);
-    }
-  });
+function signedHours(value, isEn) {
+  return `${value < 0 ? '-' : ''}${Math.abs(value)}${isEn ? 'h' : '小时'}`;
+}
+
+function signedEnergy(value, isEn) {
+  return `${value < 0 ? '-' : ''}${Math.abs(value)}${isEn ? ' pts' : ' 格'}`;
+}
+
+function fitFontSize(ctx, text, maxWidth, start, family, weight = 700) {
+  let size = start;
+  do {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 2;
+  } while (size > 18);
+  return size;
+}
+
+function drawMetric(ctx, { center, top, label, value, isEn }) {
+  ctx.fillStyle = MUTED;
+  ctx.font = `600 14px ${MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  drawTracked(ctx, label, center, top + 40, 2.2, 'center');
+
+  const maxW = 250;
+  ctx.fillStyle = INK;
+  const size = fitFontSize(ctx, value, maxW, isEn ? 42 : 46, SERIF, 700);
+  ctx.font = `700 ${size}px ${SERIF}`;
+  ctx.fillText(value, center, top + 104);
 }
 
 /**
- * 把一场裁决画成 1080×1440 的「愿望裁决书」海报。
+ * 把一次选择画成 1080×1440 的「取舍记录」海报。
  * @param {HTMLCanvasElement} canvas
- * @param {{result: object, scenario: object, verdict: object, date?: Date|string, lang?: 'zh'|'en'}} data
+ * @param {{item: object, allItems: Array, decision: object, date?: Date|string, lang?: 'zh'|'en'}} data
  */
 export function renderCertificate(canvas, data) {
-  const { result, scenario, verdict } = data;
-  const locale = normalizeLang(data.lang || result.lang);
+  const locale = normalizeLang(data.lang || 'zh');
   const copy = getCopy(locale);
   const isEn = locale === 'en';
-  const wish = result.wish;
-  const cat = copy.categories[wish.category];
-  const dateStr = fmtDate(data.date || new Date(), 'dots', locale);
-  const dateLong = fmtDate(data.date || new Date(), 'long', locale);
-  const ctx = canvas.getContext('2d');
+  const { item, decision } = data;
+  const wish = item.wish;
+  const title = displayWishTitle(wish, locale);
+  const need = displayWishNeed(wish, locale);
+  const category = copy.categories[wish.category].label;
+  const categoryEn = getCopy('en').categories[wish.category].label.toUpperCase();
+  const others = (data.allItems || []).filter((x) => x.wish.id !== wish.id).map((x) => displayWishTitle(x.wish, locale));
+  const dateObj = data.date || decision?.lockedAt || new Date();
+  const dateDots = fmtDate(dateObj, 'dots', locale);
+  const dateLong = fmtDate(dateObj, 'long', locale);
 
+  const ctx = canvas.getContext('2d');
   canvas.width = W;
   canvas.height = H;
 
@@ -194,7 +213,6 @@ export function renderCertificate(canvas, data) {
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle paper fibre / grain
   const rand = seededRandom(20261228);
   for (let i = 0; i < 3600; i += 1) {
     const x = rand() * W;
@@ -206,7 +224,6 @@ export function renderCertificate(canvas, data) {
     ctx.fill();
   }
 
-  // Warm halo
   const halo = ctx.createRadialGradient(W * 0.82, 120, 20, W * 0.82, 120, 520);
   halo.addColorStop(0, 'rgba(207, 60, 36, 0.07)');
   halo.addColorStop(1, 'rgba(207, 60, 36, 0)');
@@ -224,212 +241,214 @@ export function renderCertificate(canvas, data) {
 
   // Header
   ctx.fillStyle = INK_SOFT;
-  ctx.font = `600 19px ${MONO}`;
+  ctx.font = `600 17px ${MONO}`;
   ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-  drawTracked(ctx, copy.poster.brand, 84, 104, copy.poster.brand.length > 18 ? 2 : 3.2);
-  ctx.textAlign = 'right';
+  drawTracked(ctx, copy.poster.brand, 84, 104, 2.4);
   ctx.fillStyle = MUTED;
-  ctx.font = `500 17px ${MONO}`;
-  drawTracked(ctx, `NO. ${dateStr.replaceAll('.', '')}`, 996, 104, 2.2, 'right');
+  ctx.font = `500 15px ${MONO}`;
+  drawTracked(ctx, `NO. ${dateDots.replaceAll('.', '')}`, 996, 104, 2, 'right');
   drawRule(ctx, 84, 996, 124, INK, []);
 
   // Title
   ctx.fillStyle = INK;
-  ctx.font = `700 ${isEn ? 64 : 94}px ${SERIF}`;
-  ctx.textBaseline = 'alphabetic';
-  drawTracked(ctx, copy.poster.title, 540, isEn ? 242 : 252, isEn ? 4 : 14, 'center');
+  ctx.font = `700 ${isEn ? 54 : 88}px ${SERIF}`;
+  drawTracked(ctx, copy.poster.title, 540, isEn ? 226 : 246, isEn ? 4 : 12, 'center');
   ctx.fillStyle = MUTED;
-  ctx.font = `500 15px ${MONO}`;
-  drawTracked(ctx, copy.poster.subtitle, 540, 292, 5, 'center');
+  ctx.font = `500 14px ${MONO}`;
+  drawTracked(ctx, copy.poster.subtitle, 540, 286, isEn ? 2.4 : 3.2, 'center');
 
   // Ornament
   ctx.strokeStyle = CINNABAR;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(440, 324);
-  ctx.lineTo(524, 324);
-  ctx.moveTo(556, 324);
-  ctx.lineTo(640, 324);
+  ctx.moveTo(438, 316);
+  ctx.lineTo(522, 316);
+  ctx.moveTo(558, 316);
+  ctx.lineTo(642, 316);
   ctx.stroke();
   ctx.fillStyle = CINNABAR;
   ctx.save();
-  ctx.translate(540, 324);
+  ctx.translate(540, 316);
   ctx.rotate(Math.PI / 4);
-  ctx.fillRect(-5, -5, 10, 10);
+  ctx.fillRect(-4.5, -4.5, 9, 9);
   ctx.restore();
 
-  // Intro
-  ctx.fillStyle = MUTED;
-  ctx.font = `400 ${isEn ? 22 : 25}px ${SANS}`;
-  ctx.textAlign = 'center';
-  ctx.fillText(copy.poster.intro, 540, 392);
-
-  // Wish title (auto shrink + wrap)
-  const metaY = 614;
-  let titleSize = isEn ? 74 : 86;
-  let titleLines = [wish.title];
-  while (titleSize > 42) {
-    ctx.font = `700 ${titleSize}px ${SERIF}`;
-    titleLines = wrapText(ctx, wish.title, 860);
-    if (titleLines.length <= 2) break;
-    titleSize -= 6;
-  }
-  if (titleLines.length > 2) titleLines = fitLines(ctx, wish.title, 860, 2);
-  const lineHeight = titleSize * 1.22;
-  const lastBaseline = metaY - 48;
-  const firstBaseline = lastBaseline - (titleLines.length - 1) * lineHeight;
-  ctx.fillStyle = INK;
-  ctx.font = `700 ${titleSize}px ${SERIF}`;
-  ctx.textAlign = 'center';
-  titleLines.forEach((line, i) => {
-    ctx.fillText(line, 540, firstBaseline + i * lineHeight);
-  });
-
-  // Meta line
-  const priceText = wish.price === 0 ? copy.poster.free : `¥${fmtMoney(wish.price, locale)}`;
-  const pctText = fmtPct(result.priceShare, locale);
-  const shareText = result.overBudget ? copy.poster.overBudget(pctText) : copy.poster.budgetShare(pctText);
-  const metaText = `${cat.label}  ·  ${priceText}  ·  ${shareText}`;
-  ctx.fillStyle = result.overBudget ? CINNABAR : INK_SOFT;
-  ctx.font = `500 ${isEn ? 21 : 22}px ${SANS}`;
-  drawTracked(ctx, metaText, 540, metaY, 1.6, 'center');
-
-  drawRule(ctx, 84, 996, 654, LINE_STRONG, [4, 6]);
-
-  // Score block (left)
-  ctx.textAlign = 'left';
-  ctx.fillStyle = CINNABAR;
-  ctx.font = `700 214px ${SERIF}`;
-  ctx.fillText(result.score.toFixed(1), 72, 894);
-  ctx.fillStyle = MUTED;
-  ctx.font = `500 22px ${MONO}`;
-  ctx.fillText('/ 10', 386, 834);
-  ctx.fillStyle = INK_SOFT;
-  ctx.font = `500 22px ${SANS}`;
-  ctx.fillText(copy.poster.overall, 86, 944);
-  ctx.fillStyle = MUTED;
-  ctx.font = `500 17px ${SANS}`;
-  ctx.fillText(copy.poster.clarity(verdict.clarity), 86, 978);
-
-  // 10 / 10 / 10 (right)
-  const horizons = [
-    { label: copy.poster.horizons[0], value: result.subs.now, color: CINNABAR },
-    { label: copy.poster.horizons[1], value: result.subs.mid, color: MOSS },
-    { label: copy.poster.horizons[2], value: result.subs.long, color: GOLD },
-  ];
-  let hy = 730;
-  horizons.forEach((h) => {
-    ctx.fillStyle = MUTED;
-    ctx.font = `500 18px ${SANS}`;
-    ctx.textAlign = 'left';
-    ctx.fillText(h.label, 536, hy);
-    ctx.fillStyle = INK;
-    ctx.font = `700 30px ${SERIF}`;
-    ctx.textAlign = 'right';
-    ctx.fillText(h.value.toFixed(1), 996, hy + 2);
-    ctx.fillStyle = 'rgba(27, 24, 20, 0.09)';
-    ctx.fillRect(536, hy + 16, 460, 5);
-    ctx.fillStyle = h.color;
-    ctx.fillRect(536, hy + 16, (460 * Math.max(0, Math.min(10, h.value))) / 10, 5);
-    hy += 68;
-  });
-
-  // Hexagram note (right, under horizons)
-  if (scenario.mystic && result.hexagram) {
-    const hex = result.hexagram;
-    const fateText = copy.poster.fate(
-      `${result.fortune >= 0 ? '+' : ''}${result.fortune.toFixed(1)}`,
-      hex.name,
-      hex.phrase,
-    );
-    ctx.fillStyle = GOLD;
-    ctx.font = `500 ${isEn ? 14 : 17}px ${SANS}`;
-    ctx.textAlign = 'left';
-    const fateLines = fitLines(ctx, fateText, 452, isEn ? 2 : 2);
-    const startY = isEn ? 928 : 940;
-    fateLines.forEach((line, i) => ctx.fillText(line, 536, startY + i * 20));
-    ctx.fillStyle = MUTED;
-    ctx.font = `500 15px ${MONO}`;
-    drawTracked(ctx, `${hex.tierLabel} · ${hex.tierMark}`, 536, startY + fateLines.length * 20 + 4, 1.6);
-  }
-
-  drawRule(ctx, 84, 996, 1008, LINE_STRONG, [4, 6]);
-
-  // Reasons (left bottom)
+  // Chosen label
   ctx.fillStyle = CINNABAR;
   ctx.font = `600 16px ${MONO}`;
-  ctx.textAlign = 'left';
-  drawTracked(ctx, copy.poster.why, 84, 1042, 2.2);
+  drawTracked(ctx, copy.poster.chosenLabel, 540, 394, 3, 'center');
 
-  const reasons = (result.reasons || []).slice(0, 3);
-  let ry = 1082;
-  const maxReasonWidth = 724;
-  ctx.font = `400 22px ${SANS}`;
-  for (const reason of reasons) {
-    const lines = wrapText(ctx, reason, maxReasonWidth - 30);
-    ctx.fillStyle = CINNABAR;
-    ctx.font = `700 22px ${MONO}`;
-    ctx.fillText('+', 86, ry);
-    ctx.fillStyle = INK_SOFT;
-    ctx.font = `400 22px ${SANS}`;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, 114, ry + idx * 32);
-    });
-    ry += lines.length * 32 + 12;
-    if (ry > 1180) break;
-  }
-
-  // Seal
-  drawSeal(ctx, 862, 1034, 124);
-
-  // Bottom quote
-  drawRule(ctx, 84, 996, 1238, LINE, []);
+  // Chosen title
   ctx.fillStyle = INK;
-  ctx.font = `600 ${isEn ? 24 : 30}px ${SERIF}`;
+  const titleSize = isEn ? 46 : 60;
+  ctx.font = `700 ${titleSize}px ${SERIF}`;
+  const titleLines = fitLines(ctx, title, 880, 2);
+  const titleLineH = isEn ? 56 : 74;
+  const titleStart = titleLines.length > 1 ? 452 : 486;
+  titleLines.forEach((line, i) => {
+    ctx.textAlign = 'center';
+    ctx.fillText(line, 540, titleStart + i * titleLineH);
+  });
+  const lastTitleBaseline = titleStart + (titleLines.length - 1) * titleLineH;
+
+  // Category pill
+  const pillText = isEn ? category.toUpperCase() : `${category} · ${categoryEn}`;
+  ctx.font = `600 14px ${MONO}`;
+  const pillW = Math.min(760, ctx.measureText(pillText).width + 62);
+  const pillTop = lastTitleBaseline + 28;
+  const pillH = 36;
+  const pillX = 540 - pillW / 2;
+  ctx.fillStyle = CARD;
+  ctx.fillRect(pillX, pillTop, pillW, pillH);
+  ctx.strokeStyle = LINE_STRONG;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pillX, pillTop, pillW, pillH);
+  ctx.fillStyle = INK_SOFT;
+  drawTracked(ctx, pillText, 540, pillTop + 24, 1.6, 'center');
+
+  // Need
+  ctx.fillStyle = INK_SOFT;
+  ctx.font = `${isEn ? 23 : 26}px ${SERIF}`;
+  const needLines = fitLines(ctx, need || copy.poster.noNeed, 820, 2);
+  const needLineH = isEn ? 32 : 36;
+  const needStart = pillTop + pillH + 48;
+  needLines.forEach((line, i) => {
+    ctx.textAlign = 'center';
+    ctx.fillText(line, 540, needStart + i * needLineH);
+  });
+  const lastNeedBaseline = needStart + (needLines.length - 1) * needLineH;
+  const panelTop = Math.max(632, lastNeedBaseline + 42);
+  const panelH = 190;
+  const panelBottom = panelTop + panelH;
+
+  // Cost panel
+  ctx.fillStyle = CARD;
+  ctx.fillRect(84, panelTop, 912, panelH);
+  ctx.strokeStyle = LINE_STRONG;
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(84, panelTop, 912, panelH);
+  ctx.fillStyle = CINNABAR;
+  ctx.fillRect(84, panelTop, 96, 4);
+  // vertical dividers
+  ctx.save();
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 1;
+  [388, 692].forEach((x) => {
+    ctx.beginPath();
+    ctx.moveTo(x, panelTop + 26);
+    ctx.lineTo(x, panelTop + panelH - 50);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  drawMetric(ctx, {
+    center: 236,
+    top: panelTop,
+    label: copy.poster.costLabel,
+    value: `¥${fmtMoney(item.cost.money, locale)}`,
+    isEn,
+  });
+  drawMetric(ctx, {
+    center: 540,
+    top: panelTop,
+    label: isEn ? 'TIME' : '时间',
+    value: copy.poster.hours(item.cost.hours),
+    isEn,
+  });
+  drawMetric(ctx, {
+    center: 844,
+    top: panelTop,
+    label: isEn ? 'ENERGY' : '精力',
+    value: copy.poster.energy(item.cost.energy),
+    isEn,
+  });
+
+  ctx.fillStyle = MUTED;
+  ctx.font = `500 16px ${MONO}`;
   ctx.textAlign = 'center';
-  if (isEn) {
-    const quoteLines = wrapText(ctx, copy.poster.quote, 860);
-    const shown = quoteLines.slice(0, 2);
-    shown.forEach((line, i) => {
-      drawTracked(ctx, line, 540, 1268 + i * 30, 0.4, 'center');
-    });
-    ctx.fillStyle = MUTED;
-    ctx.font = `500 17px ${SANS}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(copy.poster.issued(dateLong), 540, shown.length > 1 ? 1338 : 1304);
-  } else {
-    drawTracked(ctx, copy.poster.quote, 540, 1296, 3.5, 'center');
-    ctx.fillStyle = MUTED;
-    ctx.font = `500 17px ${SANS}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(copy.poster.issued(dateLong), 540, 1338);
-  }
+  drawTracked(
+    ctx,
+    copy.poster.remainingShort(
+      fmtSignedMoney(item.remaining.money, locale),
+      signedHours(item.remaining.hours, isEn),
+      signedEnergy(item.remaining.energy, isEn),
+    ),
+    540,
+    panelTop + panelH - 24,
+    0.8,
+    'center',
+  );
 
-  // Tiny footer
-  ctx.fillStyle = FAINT;
-  ctx.font = `500 13px ${MONO}`;
-  drawTracked(ctx, copy.poster.mini, 540, 1368, 2.4, 'center');
+  // Given up
+  let cursorY = panelBottom + 48;
+  ctx.fillStyle = CINNABAR;
+  ctx.font = `600 15px ${MONO}`;
+  ctx.textAlign = 'left';
+  drawTracked(ctx, copy.poster.givenUpLabel, 84, cursorY, 1.8);
 
-  return canvas;
+  ctx.fillStyle = INK;
+  ctx.font = `${isEn ? 24 : 26}px ${SERIF}`;
+  const givenText = others.length ? others.join(copy.poster.givenUpSep) : copy.poster.noOthers;
+  const givenLines = fitLines(ctx, givenText, 880, 2);
+  cursorY += 42;
+  givenLines.forEach((line, i) => {
+    ctx.textAlign = 'left';
+    ctx.fillText(line, 84, cursorY + i * 35);
+  });
+  cursorY += (givenLines.length - 1) * 35 + 50;
+
+  // Reason
+  ctx.fillStyle = CINNABAR;
+  ctx.font = `600 15px ${MONO}`;
+  ctx.textAlign = 'left';
+  drawTracked(ctx, copy.poster.reasonLabel, 84, cursorY, 1.8);
+
+  ctx.fillStyle = INK_SOFT;
+  ctx.font = `${isEn ? 24 : 26}px ${SERIF}`;
+  const reasonLines = fitLines(ctx, decision?.reason || copy.poster.noReason, 740, 2);
+  cursorY += 40;
+  reasonLines.forEach((line, i) => {
+    ctx.textAlign = 'left';
+    ctx.fillText(line, 84, cursorY + i * 34);
+  });
+
+  // Footer quote + seal
+  const quoteLines = copy.poster.footer.split('\n');
+  ctx.fillStyle = INK;
+  ctx.font = `600 ${isEn ? 22 : 24}px ${SERIF}`;
+  ctx.textAlign = 'left';
+  quoteLines.forEach((line, i) => ctx.fillText(line, 84, 1238 + i * 40));
+  drawSeal(ctx, 860, 1180, 112, copy);
+
+  drawRule(ctx, 84, 996, 1316, INK, []);
+  ctx.fillStyle = MUTED;
+  ctx.font = `500 14px ${MONO}`;
+  ctx.textAlign = 'left';
+  ctx.fillText(dateLong, 84, 1354);
+  ctx.textAlign = 'right';
+  drawTracked(ctx, copy.poster.brand, 996, 1354, 1.4, 'right');
 }
 
 export function downloadCanvas(canvas, filename) {
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        resolve(false);
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      resolve(true);
-    }, 'image/png');
+  return new Promise((resolve, reject) => {
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('empty blob'));
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        resolve();
+      }, 'image/png');
+    } catch (error) {
+      reject(error);
+    }
   });
 }
