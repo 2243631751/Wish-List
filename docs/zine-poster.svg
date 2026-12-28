@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-labelledby="title desc">
-  <title id="title">Wish List — Zine motion cover</title>
-  <desc id="desc">A risograph-style editorial cover: the headline “You can’t have it all. Pick the one worth it.” next to a fanned stack of wish cards, with a red seal stamped onto the top-scoring card.</desc>
+  <title id="title">Wish List — Trade-off Ledger Zine cover</title>
+  <desc id="desc">A risograph-style editorial cover for Wish List v2: the headline “You can’t have it all. See what it costs.” next to a fanned stack of wish cards that show money, time, energy, what remains after choosing, and a red seal stamped “取舍记录”.</desc>
   <defs>
     <pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse">
       <circle cx="2.2" cy="2.2" r="1.55" fill="#cf3b22"/>
@@ -28,9 +28,7 @@
     .mono { font-family: "Courier New", Courier, monospace; font-weight: 700; letter-spacing: 1.6px; }
     .sans { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
     .cjk { font-family: "Songti SC", "Noto Serif CJK SC", "SimSun", serif; font-weight: 700; }
-    .anim { opacity: 1; }
-    .underline { stroke-dasharray: 520; stroke-dashoffset: 0; }
-    .stamp, .sparkle, .burst { opacity: 1; }
+    .underline { stroke-dasharray: 460; stroke-dashoffset: 0; }
     .burst { opacity: 0; }
   </style>
 
@@ -52,17 +50,17 @@
     <text x="85" y="77" text-anchor="middle" class="cjk" font-size="33" fill="#fbf7ee">愿</text>
   </g>
   <text x="128" y="65" class="display" font-size="26" letter-spacing="1" fill="#191714">WISH LIST</text>
-  <text x="129" y="86" class="mono" font-size="9.5" letter-spacing="2.3" fill="#655b4d">THE ONE-CHOICE WISH TRIBUNAL · VOL. 01</text>
-  <text x="1142" y="58" text-anchor="end" class="mono" font-size="9.5" letter-spacing="1.8" fill="#655b4d">PSYCHOLOGY × ECONOMICS × A PINCH OF FATE</text>
-  <text x="1142" y="80" text-anchor="end" class="mono" font-size="10" letter-spacing="1.8" fill="#cf3b22">OPEN SOURCE · MIT · 2026</text>
+  <text x="129" y="86" class="mono" font-size="9.5" letter-spacing="2.3" fill="#655b4d">THE TRADE-OFF LEDGER · VOL. 02</text>
+  <text x="1142" y="58" text-anchor="end" class="mono" font-size="9.5" letter-spacing="1.8" fill="#655b4d">MONEY × TIME × ENERGY × OPPORTUNITY COST</text>
+  <text x="1142" y="80" text-anchor="end" class="mono" font-size="10" letter-spacing="1.8" fill="#cf3b22">NO SCORES · NO RANKINGS · 2026</text>
   <path d="M58 109H1142" stroke="#191714" stroke-width="1" stroke-dasharray="5 6" opacity=".45"/>
 
   <!-- KICKER TAPE -->
   <g class="slide-in" style="--d:.05s">
-    <g transform="rotate(-1.6 220 153)">
-      <rect x="58" y="136" width="300" height="32" fill="#e7c46b" opacity=".92"/>
-      <rect x="58" y="136" width="300" height="32" fill="url(#grain)"/>
-      <text x="73" y="157" class="mono" font-size="11" letter-spacing="1.5" fill="#191714">A SCOREBOARD FOR YOUR WANTS</text>
+    <g transform="rotate(-1.6 235 153)">
+      <rect x="58" y="136" width="362" height="32" fill="#e7c46b" opacity=".92"/>
+      <rect x="58" y="136" width="362" height="32" fill="url(#grain)"/>
+      <text x="73" y="157" class="mono" font-size="10.5" letter-spacing="1.5" fill="#191714">NO SCORES. NO RANKINGS. JUST REAL COSTS.</text>
     </g>
   </g>
 
@@ -70,69 +68,72 @@
   <g class="rise" style="--d:.14s"><text x="52" y="256" class="display" font-size="104" letter-spacing="-3.5" fill="#191714">YOU CAN’T</text></g>
   <g class="rise" style="--d:.23s"><text x="52" y="354" class="display" font-size="104" letter-spacing="-3.5" fill="#191714">HAVE IT ALL.</text></g>
   <g class="rise" style="--d:.32s">
-    <text x="52" y="452" class="display" font-size="104" letter-spacing="-3.5" fill="#191714">PICK <tspan fill="#cf3b22">THE ONE</tspan></text>
+    <text x="52" y="452" class="display" font-size="104" letter-spacing="-3.5" fill="#191714">SEE WHAT IT</text>
   </g>
-  <g transform="rotate(-.6 535 468)">
-    <path class="underline" d="M334 472 C 450 484, 650 480, 846 460" fill="none" stroke="#cf3b22" stroke-width="10" stroke-linecap="round"/>
-    <path class="underline" d="M346 484 C 470 494, 680 486, 836 473" fill="none" stroke="#cf3b22" stroke-width="4" stroke-linecap="round" opacity=".7" style="animation-delay:1.12s"/>
+  <g class="rise" style="--d:.4s">
+    <text x="52" y="552" class="display" font-size="104" letter-spacing="-3.5" fill="#191714">COSTS.</text>
   </g>
-  <g class="rise" style="--d:.42s"><text x="52" y="552" class="display" font-size="104" letter-spacing="-3.5" fill="#191714">WORTH IT.</text></g>
+  <g transform="rotate(-.6 250 570)">
+    <path class="underline" d="M60 573 C 170 586, 320 584, 408 564" fill="none" stroke="#cf3b22" stroke-width="10" stroke-linecap="round"/>
+    <path class="underline" d="M72 586 C 182 597, 324 592, 398 578" fill="none" stroke="#cf3b22" stroke-width="4" stroke-linecap="round" opacity=".7" style="animation-delay:1.12s"/>
+  </g>
 
   <!-- BODY -->
-  <g class="rise" style="--d:.52s">
-    <text x="58" y="610" class="serif" font-style="italic" font-size="21" fill="#191714">Five wishes. One real budget. One real life.</text>
-    <text x="58" y="642" class="sans" font-size="15.5" fill="#4f4639">Psychology, behavioural economics and a pinch of fate — all on one table,</text>
-    <text x="58" y="665" class="sans" font-size="15.5" fill="#4f4639">scored 0–10, ranked in plain sight, and decided with reasons you can follow.</text>
+  <g class="rise" style="--d:.5s">
+    <text x="58" y="612" class="serif" font-style="italic" font-size="21" fill="#191714">Five wishes. ¥8,000. 40 hours. 10 energy points.</text>
+    <text x="58" y="642" class="sans" font-size="15.5" fill="#4f4639">Every wish costs money, time and energy. Put them on one ledger and see</text>
+    <text x="58" y="665" class="sans" font-size="15.5" fill="#4f4639">what choosing one leaves behind — and what you are giving up for it.</text>
   </g>
 
   <!-- FEATURE CHIPS -->
-  <g class="rise" style="--d:.62s">
-    <g class="mono" font-size="9.5" fill="#191714">
-      <rect x="58" y="692" width="113" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
-      <text x="114.5" y="711" text-anchor="middle">0–10 SCORE</text>
-      <rect x="180" y="692" width="98" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
-      <text x="229" y="711" text-anchor="middle">10/10/10</text>
-      <rect x="287" y="692" width="122" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
-      <text x="348" y="711" text-anchor="middle">64 HEXAGRAMS</text>
-      <rect x="418" y="692" width="116" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
-      <text x="476" y="711" text-anchor="middle">LOCAL-FIRST</text>
+  <g class="rise" style="--d:.6s">
+    <g class="mono" font-size="9.2" fill="#191714">
+      <rect x="58" y="692" width="166" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
+      <text x="141" y="711" text-anchor="middle">MONEY · TIME · ENERGY</text>
+      <rect x="232" y="692" width="118" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
+      <text x="291" y="711" text-anchor="middle">WHAT REMAINS</text>
+      <rect x="358" y="692" width="116" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
+      <text x="416" y="711" text-anchor="middle">2-UP COMPARE</text>
+      <rect x="482" y="692" width="132" height="30" fill="none" stroke="#191714" stroke-width="1.4"/>
+      <text x="548" y="711" text-anchor="middle">COIN TIE-BREAK</text>
     </g>
-    <path d="M548 707 C 580 700, 612 700, 642 708" fill="none" stroke="#2d5447" stroke-width="3" stroke-linecap="round"/>
-    <text x="652" y="712" class="mono" font-size="9.5" fill="#2d5447">NO LOGIN. NO TRACKING.</text>
+    <path d="M628 707 C 644 701, 660 701, 676 708" fill="none" stroke="#2d5447" stroke-width="3" stroke-linecap="round"/>
+    <text x="684" y="712" class="mono" font-size="9.2" fill="#2d5447">LOCAL-FIRST · NO LOGIN</text>
   </g>
 
   <!-- CARD STACK -->
-  <g transform="translate(-20 0)">
+  <g>
   <!-- back card: #2 -->
-  <g class="card-in" style="--d:.58s">
-    <g transform="rotate(-8 953 305)">
-      <rect x="846" y="150" width="226" height="306" fill="#191714" opacity=".14" transform="translate(8 9)"/>
-      <rect x="838" y="144" width="230" height="310" fill="#e5d8c1" stroke="#191714" stroke-width="2"/>
-      <rect x="838" y="144" width="230" height="310" fill="url(#grain)"/>
-      <text x="858" y="178" class="mono" font-size="9.5" fill="#5e5446">NO. 02 / EXPERIENCE</text>
-      <text x="858" y="229" class="display" font-size="30" fill="#191714">Camping</text>
-      <text x="858" y="262" class="display" font-size="30" fill="#191714">weekend</text>
-      <text x="858" y="333" class="display" font-size="56" fill="#191714">8.3</text>
-      <text x="947" y="331" class="mono" font-size="12" fill="#5e5446">/ 10</text>
-      <rect x="858" y="418" width="180" height="5" fill="#191714" opacity=".13"/>
-      <rect x="858" y="418" width="149" height="5" fill="#2d5447"/>
-      <text x="858" y="440" class="mono" font-size="8.5" fill="#5e5446">STILL WORTH IT IN 3 MONTHS: 8</text>
+  <g class="card-in" style="--d:.56s">
+    <g transform="rotate(-7 905 305)">
+      <rect x="798" y="156" width="226" height="310" fill="#191714" opacity=".14" transform="translate(8 9)"/>
+      <rect x="790" y="150" width="230" height="310" fill="#e5d8c1" stroke="#191714" stroke-width="2"/>
+      <rect x="790" y="150" width="230" height="310" fill="url(#grain)"/>
+      <text x="812" y="184" class="mono" font-size="9.5" fill="#5e5446">NO.</text>
+      <text x="807" y="242" class="display" font-size="58" fill="#191714">02</text>
+      <path d="M812 274H1000" stroke="#191714" stroke-width="1" opacity=".3"/>
+      <text x="812" y="298" class="mono" font-size="8.2" fill="#5e5446">PEOPLE</text>
+      <rect x="812" y="386" width="154" height="5" fill="#191714" opacity=".13"/>
+      <rect x="812" y="386" width="132" height="5" fill="#2d5447"/>
+      <rect x="812" y="404" width="154" height="5" fill="#191714" opacity=".13"/>
+      <rect x="812" y="404" width="64" height="5" fill="#b3862d"/>
     </g>
   </g>
 
   <!-- middle card: #3 -->
-  <g class="card-in" style="--d:.46s">
-    <g transform="rotate(5 1002 360)">
-      <rect x="890" y="188" width="230" height="318" fill="#191714" opacity=".15" transform="translate(8 9)"/>
-      <rect x="882" y="182" width="234" height="322" fill="#f8f2e5" stroke="#191714" stroke-width="2"/>
-      <rect x="882" y="182" width="234" height="322" fill="url(#grain)"/>
-      <text x="902" y="216" class="mono" font-size="9.5" fill="#5e5446">NO. 03 / THING</text>
-      <text x="902" y="268" class="display" font-size="29" fill="#191714">Ergonomic</text>
-      <text x="902" y="301" class="display" font-size="29" fill="#191714">chair</text>
-      <text x="902" y="371" class="display" font-size="55" fill="#191714">7.4</text>
-      <text x="988" y="369" class="mono" font-size="12" fill="#5e5446">/ 10</text>
-      <rect x="902" y="463" width="180" height="5" fill="#191714" opacity=".13"/>
-      <rect x="902" y="463" width="133" height="5" fill="#b3862d"/>
+  <g class="card-in" style="--d:.45s">
+    <g transform="rotate(4.5 975 343)">
+      <rect x="866" y="188" width="230" height="318" fill="#191714" opacity=".15" transform="translate(8 9)"/>
+      <rect x="858" y="182" width="234" height="322" fill="#f8f2e5" stroke="#191714" stroke-width="2"/>
+      <rect x="858" y="182" width="234" height="322" fill="url(#grain)"/>
+      <text x="880" y="216" class="mono" font-size="9.5" fill="#5e5446">NO.</text>
+      <text x="860" y="272" class="display" font-size="50" fill="#191714">03</text>
+      <path d="M880 306H1072" stroke="#191714" stroke-width="1" opacity=".3"/>
+      <text x="880" y="330" class="mono" font-size="8.2" fill="#5e5446">THINGS</text>
+      <rect x="880" y="424" width="170" height="5" fill="#191714" opacity=".13"/>
+      <rect x="880" y="424" width="148" height="5" fill="#cf3b22"/>
+      <rect x="880" y="442" width="170" height="5" fill="#191714" opacity=".13"/>
+      <rect x="880" y="442" width="92" height="5" fill="#b3862d"/>
     </g>
   </g>
 
@@ -145,52 +146,40 @@
       <!-- tape -->
       <rect x="1007" y="210" width="112" height="26" fill="#e7c46b" opacity=".78" transform="rotate(-2 1063 223)"/>
       <text x="952" y="260" class="mono" font-size="9.5" fill="#5e5446">NO. 01 / GROWTH</text>
-      <rect x="1112" y="246" width="62" height="19" fill="none" stroke="#cf3b22" stroke-width="1.4"/>
-      <text x="1143" y="260" text-anchor="middle" class="mono" font-size="8.2" fill="#cf3b22">TOP PICK</text>
-      <text x="950" y="313" class="display" font-size="32" letter-spacing="-.6" fill="#191714">Photography</text>
-      <text x="950" y="349" class="display" font-size="32" letter-spacing="-.6" fill="#191714">course</text>
-      <!-- score -->
-      <text x="947" y="441" class="display" font-size="86" fill="#cf3b22" letter-spacing="-3">9.1</text>
-      <text x="1082" y="437" class="mono" font-size="14" fill="#5e5446">/ 10</text>
-      <text x="952" y="460" class="mono" font-size="7.8" fill="#5e5446">OVERALL SCORE</text>
-      <path d="M952 472H1170" stroke="#191714" stroke-width="1" opacity=".3"/>
-      <!-- time horizons -->
-      <g class="mono" font-size="8" fill="#5e5446">
-        <text x="952" y="494">IN 10 MIN</text>
-        <rect x="1042" y="488" width="94" height="4" fill="#191714" opacity=".12"/>
-        <rect x="1042" y="488" width="72" height="4" fill="#cf3b22"/>
-        <text x="1170" y="495" text-anchor="end" font-size="9.5" fill="#191714">7.7</text>
-
-        <text x="952" y="516">10 MONTHS</text>
-        <rect x="1042" y="510" width="94" height="4" fill="#191714" opacity=".12"/>
-        <rect x="1042" y="510" width="87" height="4" fill="#2d5447"/>
-        <text x="1170" y="517" text-anchor="end" font-size="9.5" fill="#191714">9.3</text>
-
-        <text x="952" y="538">IN 10 YEARS</text>
-        <rect x="1042" y="532" width="94" height="4" fill="#191714" opacity=".12"/>
-        <rect x="1042" y="532" width="86" height="4" fill="#b3862d"/>
-        <text x="1170" y="539" text-anchor="end" font-size="9.5" fill="#191714">9.1</text>
-      </g>
-      <text x="948" y="578" class="serif" font-style="italic" font-size="13" fill="#191714">“Invests in the</text>
-      <text x="948" y="596" class="serif" font-style="italic" font-size="13" fill="#191714">future you.”</text>
-      <text x="948" y="620" class="mono" font-size="7.5" fill="#6a6052">WHY THIS ONE · 01</text>
+      <rect x="1090" y="246" width="78" height="19" fill="none" stroke="#cf3b22" stroke-width="1.4"/>
+      <text x="1129" y="260" text-anchor="middle" class="mono" font-size="7.6" fill="#cf3b22">WHAT IT COSTS</text>
+      <text x="950" y="306" class="display" font-size="32" letter-spacing="-.6" fill="#191714">Photography</text>
+      <text x="950" y="342" class="display" font-size="32" letter-spacing="-.6" fill="#191714">course</text>
+      <!-- cost -->
+      <text x="952" y="394" class="mono" font-size="7.8" fill="#5e5446">MONEY · TIME · ENERGY</text>
+      <text x="946" y="452" class="display" font-size="52" fill="#cf3b22" letter-spacing="-1.8">¥2,200</text>
+      <text x="950" y="478" class="serif" font-style="italic" font-size="17" fill="#191714">24 h · 3 energy pts</text>
+      <path d="M952 494H1170" stroke="#191714" stroke-width="1" opacity=".3"/>
+      <!-- what remains -->
+      <text x="952" y="514" class="mono" font-size="7.8" fill="#5e5446">WHAT REMAINS AFTER CHOOSING IT</text>
+      <text x="950" y="545" class="display" font-size="22" fill="#191714">¥5,800 · 16h · 7 pts</text>
+      <path d="M952 559H1088" stroke="#191714" stroke-width="1" opacity=".2"/>
+      <text x="952" y="580" class="mono" font-size="7.8" fill="#2d5447">STILL FITS: CHAIR</text>
+      <text x="948" y="605" class="serif" font-style="italic" font-size="13.5" fill="#191714">“Worth it after</text>
+      <text x="948" y="621" class="serif" font-style="italic" font-size="13.5" fill="#191714">seeing the cost.”</text>
+      <text x="948" y="637" class="mono" font-size="7.5" fill="#6a6052">NO SCORE</text>
     </g>
   </g>
 
   <!-- SEAL + BURST -->
-  <g opacity=".9">
-    <g class="burst" style="transform-origin: 1092px 603px">
-      <circle cx="1092" cy="603" r="60" fill="none" stroke="#cf3b22" stroke-width="2.2" stroke-dasharray="3 10"/>
-      <circle cx="1092" cy="603" r="71" fill="none" stroke="#cf3b22" stroke-width="1.2" stroke-dasharray="1 14" opacity=".7"/>
+  <g opacity=".92">
+    <g class="burst" style="transform-origin: 1133px 601px">
+      <circle cx="1133" cy="601" r="58" fill="none" stroke="#cf3b22" stroke-width="2.2" stroke-dasharray="3 10"/>
+      <circle cx="1133" cy="601" r="69" fill="none" stroke="#cf3b22" stroke-width="1.2" stroke-dasharray="1 14" opacity=".7"/>
     </g>
-    <g transform="rotate(-11 1092 603)">
+    <g transform="rotate(-10 1133 601)">
       <g class="stamp">
-        <rect x="1049" y="560" width="86" height="86" rx="2" fill="#fbf7ee" opacity=".72"/>
-        <rect x="1049" y="560" width="86" height="86" rx="2" fill="none" stroke="#cf3b22" stroke-width="3.8"/>
-        <rect x="1056" y="567" width="72" height="72" rx="1" fill="none" stroke="#cf3b22" stroke-width="1.3"/>
-        <g class="cjk" font-size="28" fill="#cf3b22" text-anchor="middle">
-          <text x="1074" y="596">愿</text><text x="1110" y="596">望</text>
-          <text x="1074" y="628">裁</text><text x="1110" y="628">决</text>
+        <rect x="1094" y="562" width="78" height="78" rx="2" fill="#fbf7ee" opacity=".82"/>
+        <rect x="1094" y="562" width="78" height="78" rx="2" fill="none" stroke="#cf3b22" stroke-width="3.4"/>
+        <rect x="1100" y="568" width="66" height="66" rx="1" fill="none" stroke="#cf3b22" stroke-width="1.2"/>
+        <g class="cjk" font-size="24" fill="#cf3b22" text-anchor="middle">
+          <text x="1116" y="594">取</text><text x="1150" y="594">舍</text>
+          <text x="1116" y="625">记</text><text x="1150" y="625">录</text>
         </g>
       </g>
     </g>
@@ -209,9 +198,9 @@
   <g class="rise" style="--d:.78s">
     <rect x="0" y="744" width="1200" height="56" fill="#191714"/>
     <rect x="0" y="744" width="1200" height="56" fill="url(#grain)" opacity=".6"/>
-    <text x="58" y="778" class="cjk" font-size="16" fill="#fbf7ee" letter-spacing="2">愿望裁决所</text>
+    <text x="58" y="778" class="cjk" font-size="16" fill="#fbf7ee" letter-spacing="2">愿望取舍账簿</text>
     <path d="M202 764V782" stroke="#fbf7ee" stroke-width="1" opacity=".35"/>
-    <text x="222" y="778" class="mono" font-size="10" letter-spacing="1.6" fill="#d9cfbf">SCARCITY · OPPORTUNITY COST · PRESENT JOY · 10-YEAR CLARITY</text>
+    <text x="222" y="778" class="mono" font-size="10" letter-spacing="1.6" fill="#d9cfbf">MONEY · TIME · ENERGY · WHAT REMAINS · WHAT YOU GIVE UP</text>
     <rect x="1000" y="756" width="142" height="32" fill="#cf3b22"/>
     <text x="1071" y="777" text-anchor="middle" class="mono" font-size="10.5" letter-spacing="1.4" fill="#fbf7ee">★ STAR THE REPO</text>
   </g>
