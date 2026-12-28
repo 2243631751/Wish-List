@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wish List · 愿望裁决所</title>
+  <meta name="description" content="你只能选一个。Wish List 结合心理学、行为经济学与一点点天意，为你的每个愿望打出 0–10 分，排好优先级，并把理由说清楚。">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles/main.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#pool">跳到愿望池</a>
+  <div class="paper-grain" aria-hidden="true"></div>
+  <div class="edge-caption" aria-hidden="true">A DECISION SALON · SHANGHAI · MMXXVI</div>
+
+  <header class="masthead">
+    <a class="brand" href="#top" aria-label="Wish List 首页">
+      <span class="brand-seal" aria-hidden="true">愿</span>
+      <span class="brand-text"><strong>Wish List</strong><small>愿望裁决所</small></span>
+    </a>
+    <nav class="mast-nav" aria-label="页面导航">
+      <a href="#pool"><span>01</span>写下愿望</a>
+      <a href="#verdict"><span>02</span>看裁决</a>
+      <a href="#method"><span>03</span>评分依据</a>
+    </nav>
+    <div class="mast-actions">
+      <button class="btn btn-ink btn-sm" id="headerAddBtn" type="button">＋ 写一个愿望</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span>WISH LIST · 只选一个的愿望裁决所</p>
+        <h1 id="hero-title">人不能什么都要。<br>把这次机会，<br>留给<span class="hl"><em>最值得</em></span>的那个。</h1>
+        <p class="hero-lede">把心理学、行为经济学，还有一点点天意，放在同一张桌上。它替你的每个愿望打出 0–10 分，排好次序，再把理由说清楚。</p>
+        <div class="hero-stats" aria-label="当前概览">
+          <div class="hero-stat"><span>候选愿望</span><strong id="heroCount">—</strong></div>
+          <div class="hero-stat"><span>可用预算</span><strong id="heroBudget">—</strong></div>
+          <div class="hero-stat hero-stat-wide"><span>当前首选</span><strong id="heroTop">等待录入</strong></div>
+        </div>
+        <div class="hero-cta">
+          <a class="btn btn-cinnabar" href="#pool">开始裁决 <span aria-hidden="true">↓</span></a>
+          <button class="btn btn-text" id="heroSampleBtn" type="button">看看示例</button>
+        </div>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 560 560" class="orbit" role="presentation">
+          <defs>
+            <path id="orbitRing" d="M 280,280 m -214,0 a 214,214 0 1,1 428,0 a 214,214 0 1,1 -428,0"/>
+            <radialGradient id="orbitGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#d33d24" stop-opacity=".2"/>
+              <stop offset="100%" stop-color="#d33d24" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <circle cx="280" cy="280" r="214" class="o-line o-dash"/>
+          <circle cx="280" cy="280" r="178" class="o-line"/>
+          <circle cx="280" cy="280" r="124" class="o-line o-faint"/>
+          <line x1="66" y1="280" x2="494" y2="280" class="o-line o-faint"/>
+          <line x1="280" y1="66" x2="280" y2="494" class="o-line o-faint"/>
+
+          <g class="o-spin">
+            <line x1="280" y1="34" x2="280" y2="56" class="o-tick"/>
+            <line x1="280" y1="504" x2="280" y2="526" class="o-tick"/>
+            <line x1="34" y1="280" x2="56" y2="280" class="o-tick"/>
+            <line x1="504" y1="280" x2="526" y2="280" class="o-tick"/>
+            <line x1="106" y1="106" x2="122" y2="122" class="o-tick"/>
+            <line x1="438" y1="438" x2="454" y2="454" class="o-tick"/>
+            <line x1="106" y1="454" x2="122" y2="438" class="o-tick"/>
+            <line x1="438" y1="122" x2="454" y2="106" class="o-tick"/>
+          </g>
+
+          <text class="o-caption">
+            <textPath href="#orbitRing" startOffset="3%">DESIRE · BUDGET · TIME · FATE · DESIRE · BUDGET · TIME · FATE · </textPath>
+          </text>
+
+          <g class="o-nodes">
+            <g transform="translate(280 156)"><circle r="4"/><text y="-13">体验</text></g>
+            <g transform="translate(387 218)"><circle r="4"/><text y="-13">物品</text></g>
+            <g transform="translate(387 342)"><circle r="4"/><text y="-13">成长</text></g>
+            <g transform="translate(280 404)"><circle r="4"/><text y="-13">关系</text></g>
+            <g transform="translate(173 342)"><circle r="4"/><text y="-13">事业</text></g>
+            <g transform="translate(173 218)"><circle r="4"/><text y="-13">放松</text></g>
+          </g>
+
+          <path d="M280 280 L 386 174" class="o-line o-dash o-accent-line"/>
+          <circle cx="386" cy="174" r="62" fill="url(#orbitGlow)"/>
+          <g class="o-star" transform="translate(386 174)">
+            <path d="M0,-36 C3,-11 11,-3 36,0 C11,3 3,11 0,36 C-3,11 -11,3 -36,0 C-11,-3 -3,-11 0,-36 Z"/>
+          </g>
+
+          <circle cx="280" cy="280" r="76" class="o-center-disc"/>
+          <text x="280" y="272" text-anchor="middle" class="o-center-title">THE ONE</text>
+          <text x="280" y="298" text-anchor="middle" class="o-center-sub">唯一值得的愿望</text>
+
+          <g class="o-seal" transform="translate(396 390) rotate(-7)">
+            <rect x="0" y="0" width="94" height="94" rx="3"/>
+            <rect x="7" y="7" width="80" height="80" rx="1" class="inner"/>
+            <text x="47" y="43" text-anchor="middle">唯一</text>
+            <text x="47" y="78" text-anchor="middle">愿望</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <section class="workspace" id="pool" aria-label="愿望裁决工作区">
+      <aside class="scenario-panel" aria-labelledby="scenario-title">
+        <div class="section-kicker"><span class="sec-no">01</span><span>THE SITUATION</span></div>
+        <h2 id="scenario-title">先框住这次机会</h2>
+        <p class="section-lede">选择不是孤立发生的。预算、精力、此刻最在意什么，都会悄悄改写答案。</p>
+
+        <div class="field">
+          <label class="field-label" for="budgetInput">这次能用的预算</label>
+          <div class="money-field">
+            <span class="money-symbol">¥</span>
+            <input id="budgetInput" class="money-input" type="number" inputmode="numeric" min="0" step="100" value="8000" aria-describedby="budgetHint">
+          </div>
+          <input id="budgetRange" class="range" type="range" min="0" max="30000" step="100" value="8000" aria-label="预算滑块">
+          <div class="range-scale"><span>¥0</span><span id="budgetHint">¥30,000</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="energyInput">可支配精力</label>
+            <output id="energyOut" class="field-out" for="energyInput">6 / 10</output>
+          </div>
+          <input id="energyInput" class="range" type="range" min="1" max="10" step="1" value="6">
+          <div class="range-scale"><span>只想躺平</span><span id="energyHint">日常余量</span><span>电量满格</span></div>
+        </div>
+
+        <fieldset class="field field-reset">
+          <legend class="field-label">此刻最在意</legend>
+          <div class="chip-grid" id="priorityChips" role="radiogroup" aria-label="此刻最在意">
+            <button type="button" role="radio" data-priority="save" aria-checked="false">省钱</button>
+            <button type="button" role="radio" data-priority="joy" aria-checked="false">快乐</button>
+            <button type="button" role="radio" data-priority="growth" aria-checked="false">成长</button>
+            <button type="button" role="radio" data-priority="rest" aria-checked="false">休息</button>
+            <button type="button" role="radio" data-priority="relation" aria-checked="false">关系</button>
+            <button type="button" role="radio" data-priority="career" aria-checked="false">事业</button>
+          </div>
+          <p class="field-hint" id="priorityHint">投资未来的自己</p>
+        </fieldset>
+
+        <fieldset class="field field-reset">
+          <legend class="field-label">这次机会是…</legend>
+          <div class="seg-control seg-vertical" id="opportunitySeg" role="radiogroup" aria-label="机会属性">
+            <button type="button" data-opportunity="once" role="radio">一次性机会<small>错过这次就没了</small></button>
+            <button type="button" data-opportunity="limited" role="radio">有期限<small>这几天内要做决定</small></button>
+            <button type="button" data-opportunity="open" role="radio">随时可做<small>以后也能安排</small></button>
+          </div>
+        </fieldset>
+
+        <div class="mystic-box" id="mysticBox">
+          <div class="mystic-head">
+            <div class="mystic-title">
+              <span class="mystic-glyph" aria-hidden="true">☯</span>
+              <div><strong>天意加持</strong><small>玄学只占 ±0.3 分 · 仅供娱乐</small></div>
+            </div>
+            <label class="switch" aria-label="开启天意加持">
+              <input type="checkbox" id="mysticToggle">
+              <span class="switch-ui"></span>
+            </label>
+          </div>
+          <div class="mystic-readout" id="mysticReadout" hidden></div>
+        </div>
+
+        <button class="btn btn-ink btn-block" id="sideAddBtn" type="button">＋ 录入一个愿望</button>
+
+        <div class="panel-foot">
+          <button class="link-btn" id="resetSampleBtn" type="button">恢复示例</button>
+          <span aria-hidden="true">·</span>
+          <button class="link-btn" id="clearBtn" type="button">清空重写</button>
+        </div>
+        <p class="panel-note">所有愿望与设定只保存在你的浏览器里，不会上传。</p>
+      </aside>
+
+      <section class="results" id="verdict" aria-live="polite" aria-label="裁决结果">
+        <noscript><p class="noscript">Wish List 需要开启 JavaScript 才能为你打分。</p></noscript>
+      </section>
+    </section>
+
+    <section class="method" id="method" aria-labelledby="method-title">
+      <div class="section-kicker"><span class="sec-no">03</span><span>WHY IT WORKS</span></div>
+      <div class="method-head">
+        <h2 id="method-title">这不是玄学，虽然有一点。</h2>
+        <p>每一个权重，都对应一个被反复验证过的决策研究。我们把它们翻译成了你能看懂的加减法。</p>
+      </div>
+
+      <div class="theory-grid">
+        <article class="theory-card">
+          <div class="theory-top"><span class="theory-no">01</span><span class="tag">预算曲线</span></div>
+          <h3>期望效用</h3>
+          <p>先算收益，再减成本。价格不只是一个数字，而是这笔钱本来还能换来的其他可能。</p>
+          <cite>Bernoulli, 1738 · Thaler, 1985</cite>
+        </article>
+        <article class="theory-card">
+          <div class="theory-top"><span class="theory-no">02</span><span class="tag">类别耐久</span></div>
+          <h3>享乐适应</h3>
+          <p>实物带来的快乐折旧更快；体验、关系与成长更耐放。类别会决定「三个月后还值多少」。</p>
+          <cite>Brickman et al., 1978 · Gilovich et al., 2015</cite>
+        </article>
+        <article class="theory-card">
+          <div class="theory-top"><span class="theory-no">03</span><span class="tag">长期契合</span></div>
+          <h3>自我决定论</h3>
+          <p>和长期目标、自主感与胜任感对齐的选择，三个月后更不容易后悔，也更像「你想要的」。</p>
+          <cite>Deci &amp; Ryan, 1985</cite>
+        </article>
+        <article class="theory-card">
+          <div class="theory-top"><span class="theory-no">04</span><span class="tag">预算惩罚</span></div>
+          <h3>损失厌恶</h3>
+          <p>同样一笔钱，失去它的痛感大约强于得到快乐的欣喜。预算越紧、花费越高，扣分越快。</p>
+          <cite>Kahneman &amp; Tversky, 1979</cite>
+        </article>
+        <article class="theory-card">
+          <div class="theory-top"><span class="theory-no">05</span><span class="tag">时效加成</span></div>
+          <h3>遗憾最小化</h3>
+          <p>一次性机会会放大「错过」的遗憾。越难重来的愿望，在窗口期前越该被看见。</p>
+          <cite>Loomes &amp; Sugden, 1982</cite>
+        </article>
+        <article class="theory-card">
+          <div class="theory-top"><span class="theory-no">06</span><span class="tag">三段时距</span></div>
+          <h3>10 / 10 / 10 法则</h3>
+          <p>同一件事，10 分钟后、10 个月后、10 年后看，答案可能完全不同。我们同时给出三段分数。</p>
+          <cite>Suzy Welch, 2009</cite>
+        </article>
+      </div>
+
+      <div class="formula-card">
+        <div class="formula-copy">
+          <p class="eyebrow">THE FORMULA</p>
+          <h3>分数不是拍脑袋来的。</h3>
+          <p>核心价值占大头，预算与精力负责「泼冷水」，时效与当前取向负责「推一把」。所有分项都会在每张愿望卡的详情里摊开给你看。</p>
+          <p class="formula-caption">满意化原则（Simon, 1956）：选中一个足够好且最值得的，就停下来，不必穷尽所有可能。</p>
+        </div>
+        <div class="formula-code" aria-label="评分公式">
+          <div><span>基础分</span><em>快乐×w₁ + 持久×w₂ + 契合×w₃ + 省心×w₄</em></div>
+          <div><span>减去</span><em>预算压力 + 精力缺口</em></div>
+          <div><span>加上</span><em>时效加成 + 当前优先级契合</em></div>
+          <div><span>±</span><em>天意（−0.3 ~ +0.3，可选）</em></div>
+          <div class="formula-total"><span>=</span><em>综合分 · 0–10 · 保留一位小数</em></div>
+        </div>
+      </div>
+
+      <details class="refs">
+        <summary>学术参考与边界说明</summary>
+        <ol>
+          <li>Kahneman, D., &amp; Tversky, A. (1979). Prospect theory: An analysis of decision under risk. <i>Econometrica</i>, 47(2), 263–291.</li>
+          <li>Thaler, R. (1985). Mental accounting and consumer choice. <i>Marketing Science</i>, 4(3), 199–214.</li>
+          <li>Brickman, P., Coates, D., &amp; Janoff-Bulman, R. (1978). Lottery winners and accident victims: Is happiness relative? <i>Journal of Personality and Social Psychology</i>, 36(8), 917–927.</li>
+          <li>Gilovich, T., Kumar, A., &amp; Jampol, L. (2015). A wonderful life: Experiential consumption and the pursuit of happiness. <i>Journal of Consumer Psychology</i>, 25(1), 152–165.</li>
+          <li>Deci, E. L., &amp; Ryan, R. M. (1985). <i>Intrinsic Motivation and Self-Determination in Human Behavior</i>. Plenum Press.</li>
+          <li>Loomes, G., &amp; Sugden, R. (1982). Regret theory: An alternative theory of rational choice under uncertainty. <i>The Economic Journal</i>, 92(368), 805–824.</li>
+          <li>Simon, H. A. (1956). Rational choice and the structure of the environment. <i>Psychological Review</i>, 63(2), 129–138.</li>
+          <li>Welch, S. (2009). <i>10-10-10: A Life-Transforming Idea</i>. Scribner.</li>
+        </ol>
+        <p class="refs-note">说明：Wish List 是一个决策辅助玩具，不替代你自己的判断，也不构成投资、医疗、法律等专业建议。「天意加持」是纯粹的娱乐设计，不构成任何现实预测。</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand"><span class="brand-seal small" aria-hidden="true">愿</span><span>Wish List · 愿望裁决所</span></div>
+    <p>愿你得偿所愿，也不为错过遗憾。</p>
+    <div class="footer-meta"><span>LOCAL-FIRST</span><span>NO TRACKING</span><span>MMXXVI</span></div>
+  </footer>
+
+  <!-- 写愿望 / 编辑愿望 -->
+  <dialog class="modal" id="wishDialog" aria-labelledby="wishDialogTitle">
+    <form class="modal-card wish-form" id="wishForm" novalidate>
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker"><span class="sec-no">NEW</span><span>A WISH TO JUDGE</span></div>
+          <h2 id="wishDialogTitle">写下一个愿望</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close="wishDialog" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-main">
+            <div class="field">
+              <label class="field-label" for="wishTitle">它是什么？</label>
+              <input id="wishTitle" class="text-input text-input-lg" type="text" maxlength="40" placeholder="例如：去看一次雪山日出" autocomplete="off" required>
+              <p class="field-error" id="wishTitleError" hidden>先给愿望起个名字吧。</p>
+            </div>
+
+            <fieldset class="field field-reset">
+              <legend class="field-label">它属于哪一类</legend>
+              <div class="chip-grid chip-grid-cat" id="wishCategoryChips" role="radiogroup" aria-label="愿望类别">
+                <button type="button" role="radio" data-category="experience"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M18.5 16.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z"/></svg>体验</button>
+                <button type="button" role="radio" data-category="item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4"/><path d="M12 12v8"/></svg>物品</button>
+                <button type="button" role="radio" data-category="growth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c3-7 8-11 15-13"/><path d="M13 6h6v6"/></svg>成长</button>
+                <button type="button" role="radio" data-category="relation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.7C19 15.6 12 20 12 20z"/></svg>关系</button>
+                <button type="button" role="radio" data-category="career"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3"/><path d="M4 12h16"/></svg>事业</button>
+                <button type="button" role="radio" data-category="rest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg>放松</button>
+              </div>
+            </fieldset>
+
+            <div class="form-row">
+              <div class="field">
+                <label class="field-label" for="wishPrice">大概要花多少钱</label>
+                <div class="money-field money-field-sm">
+                  <span class="money-symbol">¥</span>
+                  <input id="wishPrice" class="money-input" type="number" inputmode="numeric" min="0" step="10" value="500">
+                </div>
+              </div>
+              <fieldset class="field field-reset">
+                <legend class="field-label">它的时效</legend>
+                <div class="seg-control seg-small" id="wishExpiringSeg" role="radiogroup" aria-label="愿望时效">
+                  <button type="button" role="radio" data-expiring="once">错过不再</button>
+                  <button type="button" role="radio" data-expiring="dated">有期限</button>
+                  <button type="button" role="radio" data-expiring="open">随时可做</button>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="sliders">
+              <div class="slider-row">
+                <div class="slider-head"><label for="wishJoy">当下快乐</label><output for="wishJoy" id="wishJoyOut">8</output></div>
+                <input id="wishJoy" class="range range-cinnabar" type="range" min="1" max="10" step="1" value="8">
+                <p class="slider-help">想到它或得到它，此刻有多开心？</p>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="wishLasting">三个月后还值吗</label><output for="wishLasting" id="wishLastingOut">7</output></div>
+                <input id="wishLasting" class="range range-cinnabar" type="range" min="1" max="10" step="1" value="7">
+                <p class="slider-help">过了新鲜劲，它还会让你觉得值吗？</p>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="wishEase">实现起来省心吗</label><output for="wishEase" id="wishEaseOut">7</output></div>
+                <input id="wishEase" class="range range-cinnabar" type="range" min="1" max="10" step="1" value="7">
+                <p class="slider-help">越省心分越高；越折腾、越耗时，分越低。</p>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="wishAlignment">和长期目标契合吗</label><output for="wishAlignment" id="wishAlignmentOut">7</output></div>
+                <input id="wishAlignment" class="range range-cinnabar" type="range" min="1" max="10" step="1" value="7">
+                <p class="slider-help">它和你真正想成为的人、想过的生活有多一致？</p>
+              </div>
+            </div>
+          </div>
+
+          <aside class="form-preview" aria-live="polite">
+            <p class="section-kicker"><span class="sec-no">LIVE</span><span>即时预估</span></p>
+            <div class="preview-score" id="previewScore">—</div>
+            <div class="preview-scale">/ 10</div>
+            <div class="preview-meta" id="previewMeta">填好名称即可加入</div>
+            <div class="preview-rank" id="previewRank"></div>
+            <p class="preview-note">分数会跟着左侧的情境实时变化。</p>
+          </aside>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-text" data-close="wishDialog">再想想</button>
+        <button type="submit" class="btn btn-cinnabar" id="wishSubmitBtn">加入愿望池</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 裁决书 -->
+  <dialog class="modal modal-cert" id="certDialog" aria-labelledby="certTitle">
+    <div class="modal-card cert-card">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker"><span class="sec-no">SEALED</span><span>DECISION CERTIFICATE</span></div>
+          <h2 id="certTitle">你的愿望裁决书</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close="certDialog" aria-label="关闭">✕</button>
+      </div>
+      <div class="cert-canvas-wrap">
+        <canvas id="certCanvas" width="1080" height="1440" aria-label="愿望裁决书海报"></canvas>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-text" data-close="certDialog">继续看看</button>
+        <button type="button" class="btn btn-cinnabar" id="downloadCertBtn">保存为图片</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 手动复制兜底 -->
+  <dialog class="modal modal-copy" id="copyDialog" aria-labelledby="copyTitle">
+    <div class="modal-card copy-card">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker"><span class="sec-no">TEXT</span><span>COPY MANUALLY</span></div>
+          <h2 id="copyTitle">手动复制裁决书</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close="copyDialog" aria-label="关闭">✕</button>
+      </div>
+      <p class="copy-hint">浏览器没有允许自动复制，文本已经全选，按 Ctrl / ⌘ + C 即可。</p>
+      <textarea id="copyText" class="copy-area" readonly rows="12" aria-label="裁决书文本"></textarea>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-cinnabar" data-close="copyDialog">好了</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 确认弹窗 -->
+  <dialog class="modal modal-confirm" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="modal-card confirm-card">
+      <h2 id="confirmTitle">确认一下</h2>
+      <p id="confirmBody"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-text" data-confirm="cancel">取消</button>
+        <button type="button" class="btn btn-cinnabar" data-confirm="ok" id="confirmOkBtn">确定</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
