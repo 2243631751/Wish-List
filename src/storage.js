@@ -7,6 +7,17 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function detectInitialLang() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.language) {
+      return String(navigator.language).toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'zh';
+}
+
 function normalizeDecision(raw, wishes) {
   if (!raw || typeof raw !== 'object' || !raw.wishId) return null;
   if (!wishes.some((w) => w.id === raw.wishId)) return null;
@@ -19,7 +30,7 @@ function normalizeDecision(raw, wishes) {
 }
 
 export function loadState() {
-  const fallback = createInitialState();
+  const fallback = createInitialState(detectInitialLang());
   try {
     if (typeof localStorage === 'undefined') return { ...fallback, persisted: false };
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -33,6 +44,7 @@ export function loadState() {
       scenario: normalizeScenario(data.scenario),
       wishes,
       decision: normalizeDecision(data.decision, wishes),
+      lang: data.lang === 'en' ? 'en' : 'zh',
       persisted: true,
     };
   } catch {
@@ -50,6 +62,7 @@ export function saveState(state) {
         scenario: state.scenario,
         wishes: state.wishes,
         decision: state.decision || null,
+        lang: state.lang === 'en' ? 'en' : 'zh',
       }),
     );
     return true;
@@ -58,6 +71,6 @@ export function saveState(state) {
   }
 }
 
-export function resetSampleState() {
-  return clone(createInitialState());
+export function resetSampleState(lang = 'zh') {
+  return clone(createInitialState(lang));
 }

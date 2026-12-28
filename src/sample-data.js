@@ -1,5 +1,21 @@
 import { normalizeWish } from './scoring.js';
 
+/** English titles for the built-in demo wishes (user-written wishes are never translated) */
+export const SAMPLE_TITLES_EN = {
+  'sample-photography': 'Take an advanced photography course',
+  'sample-camping': 'A weekend camping trip with friends',
+  'sample-chair': 'Upgrade to an ergonomic chair',
+  'sample-laptop': 'Get a new laptop',
+  'sample-aurora': 'See the northern lights in Iceland',
+};
+
+export function displayWishTitle(wish, lang = 'zh') {
+  if (lang === 'en' && wish && wish.sample && SAMPLE_TITLES_EN[wish.id]) {
+    return SAMPLE_TITLES_EN[wish.id];
+  }
+  return wish?.title || '';
+}
+
 export const defaultScenario = {
   budget: 8000,
   energy: 6,
@@ -77,11 +93,12 @@ export const sampleWishes = [
   },
 ];
 
-export function createInitialState() {
+export function createInitialState(lang = 'zh') {
   return {
     scenario: { ...defaultScenario },
     wishes: sampleWishes.map((w) => normalizeWish({ ...w })),
     decision: null,
+    lang: lang === 'en' ? 'en' : 'zh',
   };
 }
 

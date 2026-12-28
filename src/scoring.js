@@ -1,5 +1,6 @@
 import { drawHexagram } from './hexagram.js';
 import { fmtMoney } from './format.js';
+import { getCopy, normalizeLang } from './copy.js';
 
 /**
  * Wish List 评分引擎
@@ -12,6 +13,7 @@ import { fmtMoney } from './format.js';
  *       ± 天意（玄学娱乐项，最多 ±0.3）
  *
  * 每一项权重都可在 scoreWish 的返回值里查到，透明可审计。
+ * 文案支持 zh / en；默认 zh，保持既有 API 与测试兼容。
  */
 
 export const CATEGORIES = {
@@ -214,7 +216,8 @@ function priorityFitBonus(wish, scenario, priceShare) {
 /**
  * 给单个愿望打分。返回完整中间量，便于解释「为什么是这个分」。
  */
-export function scoreWish(rawWish, rawScenario = {}) {
+export function scoreWish(rawWish, rawScenario = {}, lang = 'zh') {
+  const locale = normalizeLang(lang);
   const wish = normalizeWish(rawWish);
   const scenario = normalizeScenario(rawScenario);
   const cat = CATEGORIES[wish.category];
@@ -264,7 +267,7 @@ export function scoreWish(rawWish, rawScenario = {}) {
   let hexagram = null;
   let fortune = 0;
   if (scenario.mystic) {
-    hexagram = drawHexagram(`${wish.id}|${wish.title}|${scenario.mysticNonce}`);
+    hexagram = drawHexagram(`${wish.id}|${wish.title}|${scenario.mysticNonce}`, locale);
     fortune = hexagram.fortune;
   }
 
@@ -307,99 +310,131 @@ export function scoreWish(rawWish, rawScenario = {}) {
   };
 }
 
-function buildReasons(result, scenario, total) {
+function buildReasons(result, scenario, total, copy, locale) {
   const { wish, weights, durability, priceShare, overBudget, urgencyBonus, priorityFit, fortune, hexagram } = result;
-  const cat = CATEGORIES[wish.category];
-  const prio = PRIORITIES[scenario.priority];
+  const cat = copy.categories[wish.category];
+  const prio = copy.priorities[scenario.priority];
   const pct = Number.isFinite(priceShare) ? Math.round(priceShare * 100) : null;
   const items = [];
 
   if (wish.joy >= 8) {
-    items.push({ weight: wish.joy * weights.joy, text: `当下快乐 ${wish.joy}/10，想到它就心动，情绪回报很直接` });
+    items.push({ weight: wish.joy * weights.joy, kind: 'joy', text: copy.reasons.joy(wish.joy) });
   }
   if (durability >= 7.5) {
-    items.push({ weight: durability * weights.dur, text: `三个月后仍值 ${durability.toFixed(1)}/10 —— ${cat.trait}` });
+    items.push({
+      weight: durability * weights.dur,
+      kind: 'durability',
+      text: copy.reasons.durability(durability.toFixed(1), cat.trait),
+    });
   }
   if (wish.alignment >= 7.5) {
-    items.push({ weight: wish.alignment * weights.align, text: `长期契合 ${wish.alignment}/10，和你真正想要的生活同向` });
+    items.push({
+      weight: wish.alignment * weights.align,
+      kind: 'alignment',
+      text: copy.reasons.alignment(wish.alignment),
+    });
   }
   if (!overBudget && Number.isFinite(priceShare) && priceShare <= 0.3) {
     items.push({
       weight: 6.6 + (0.3 - Math.min(priceShare, 0.3)) * 8,
-      text: wish.price === 0 ? '零花费，白捡的快乐' : `只动用预算的 ${Math.max(1, pct)}%，选完还有余量`,
+      kind: 'budget',
+      text: copy.reasons.budgetSmall(Math.max(1, pct), wish.price),
     });
   }
   if (wish.ease >= 7.5) {
-    items.push({ weight: wish.ease * weights.ease * 1.5, text: `省心度 ${wish.ease}/10，不靠硬撑也能实现` });
+    items.push({
+      weight: wish.ease * weights.ease * 1.5,
+      kind: 'ease',
+      text: copy.reasons.ease(wish.ease),
+    });
   }
   if (urgencyBonus >= 0.35) {
-    items.push({ weight: 6.9, text: '时效窗口就在眼前，错过这次，下一次不知道是什么时候' });
+    items.push({ weight: 6.9, kind: 'urgency', text: copy.reasons.urgency });
   }
   if (priorityFit > 0) {
-    items.push({ weight: 7.3, text: `正中你此刻「${prio.label}优先」的取向：${prio.fitLine}` });
+    items.push({
+      weight: 7.3,
+      kind: 'priority',
+      text: copy.reasons.priority(prio.label, prio.fitLine),
+    });
   }
   if (fortune > 0.05 && hexagram) {
-    items.push({ weight: 5.2, text: `天意站它这边：${hexagram.name} · ${hexagram.phrase}` });
+    items.push({
+      weight: 5.2,
+      kind: 'fortune',
+      text: copy.reasons.fortune(hexagram.name, hexagram.phrase),
+    });
   }
 
   items.sort((a, b) => b.weight - a.weight);
-  const picked = items.slice(0, 3).map((i) => i.text);
+  const picked = items.slice(0, 3);
 
   if (picked.length < 3) {
     const fallbacks = [];
+    const hasBudget = picked.some((item) => item.kind === 'budget');
     if (overBudget) {
-      fallbacks.push(`如果预算能补到 ¥${fmtMoney(wish.price)}，它会立刻回到牌桌中央`);
-    } else if (!picked.some((t) => t.includes('预算'))) {
-      fallbacks.push(
-        wish.price === 0
-          ? '不花一分钱，负担为零'
-          : `花费 ¥${fmtMoney(wish.price)}，占预算 ${pct === null ? '—' : `${pct}%`}，仍在可承受范围内`,
-      );
+      fallbacks.push({ kind: 'budget', text: copy.reasons.topUp(fmtMoney(wish.price, locale)) });
+    } else if (!hasBudget) {
+      fallbacks.push({
+        kind: 'budget',
+        text:
+          wish.price === 0
+            ? copy.reasons.zeroCost
+            : copy.reasons.inReach(fmtMoney(wish.price, locale), pct),
+      });
     }
-    fallbacks.push(`快乐 ${wish.joy}/10 · 持久 ${durability.toFixed(1)}/10 · 省心 ${wish.ease}/10，整体没有明显短板`);
-    fallbacks.push(`在 ${total} 个候选中综合排第 ${result.rank} 位`);
-    for (const text of fallbacks) {
+    fallbacks.push({
+      kind: 'summary',
+      text: copy.reasons.noWeakness(wish.joy, durability.toFixed(1), wish.ease),
+    });
+    fallbacks.push({ kind: 'rank', text: copy.reasons.rank(result.rank, total) });
+    for (const fallback of fallbacks) {
       if (picked.length >= 3) break;
-      if (!picked.includes(text)) picked.push(text);
+      if (!picked.some((item) => item.text === fallback.text)) picked.push(fallback);
     }
   }
 
-  return picked.slice(0, 3);
+  return picked.slice(0, 3).map((item) => item.text);
 }
 
-function buildCaveats(result) {
+function buildCaveats(result, copy, locale) {
   const { wish, overBudget, priceShare, energyGap, energy, durability, fortune, hexagram } = result;
   const out = [];
   const pct = Number.isFinite(priceShare) ? Math.round(priceShare * 100) : null;
 
   if (overBudget) {
-    out.push(`价格 ¥${fmtMoney(wish.price)} 超出预算，硬选会挤压其他安排`);
+    out.push(copy.caveats.over(fmtMoney(wish.price, locale)));
   } else if (Number.isFinite(priceShare) && priceShare > 0.55) {
-    out.push(`会花掉预算的 ${pct}%，机会成本不低`);
+    out.push(copy.caveats.share(pct));
   }
   if (energyGap > 0) {
-    out.push(`需要 ${10 - wish.ease} 分精力，你眼下只留得出 ${energy} 分，容易半途吃灰`);
+    out.push(copy.caveats.energy(10 - wish.ease, energy));
   }
   if (durability < 5.5) {
-    out.push(`享乐适应来得快：三个月后可能就无感了（耐久 ${durability.toFixed(1)}/10）`);
+    out.push(copy.caveats.durability(durability.toFixed(1)));
   }
   if (wish.alignment < 5) {
-    out.push('和长期目标关系不大，更像一时上头');
+    out.push(copy.caveats.alignment);
   }
   if (fortune < -0.05 && hexagram) {
-    out.push(`今日卦象「${hexagram.name}」偏保守：${hexagram.phrase}`);
+    out.push(copy.caveats.fortune(hexagram.name, hexagram.phrase));
   }
   return out;
 }
 
-function compareToTop(result, top) {
+function compareToTop(result, top, copy) {
   const gap = round1(top.score - result.score);
+  const w = copy.weights;
   const dims = [
-    { key: 'joy', label: '当下快乐', diff: top.weights.joy * top.wish.joy - result.weights.joy * result.wish.joy },
-    { key: 'dur', label: '持久度', diff: top.weights.dur * top.durability - result.weights.dur * result.durability },
-    { key: 'align', label: '长期契合', diff: top.weights.align * top.wish.alignment - result.weights.align * result.wish.alignment },
-    { key: 'ease', label: '省心度', diff: top.weights.ease * top.wish.ease - result.weights.ease * result.wish.ease },
-    { key: 'budget', label: '预算压力', diff: result.costPenalty - top.costPenalty },
+    { key: 'joy', label: w.joy, diff: top.weights.joy * top.wish.joy - result.weights.joy * result.wish.joy },
+    { key: 'dur', label: w.dur, diff: top.weights.dur * top.durability - result.weights.dur * result.durability },
+    {
+      key: 'align',
+      label: w.align,
+      diff: top.weights.align * top.wish.alignment - result.weights.align * result.wish.alignment,
+    },
+    { key: 'ease', label: w.ease, diff: top.weights.ease * top.wish.ease - result.weights.ease * result.wish.ease },
+    { key: 'budget', label: copy.compare.budgetLabel, diff: result.costPenalty - top.costPenalty },
   ];
 
   const deficits = dims
@@ -408,72 +443,75 @@ function compareToTop(result, top) {
     .map((d) => d.label);
 
   const wins = [];
-  if (result.wish.joy > top.wish.joy + 0.5) wins.push('当下快乐');
-  if (result.durability > top.durability + 0.5) wins.push('持久度');
-  if (result.wish.alignment > top.wish.alignment + 0.5) wins.push('长期契合');
-  if (result.wish.ease > top.wish.ease + 0.5) wins.push('省心度');
-  if (result.costPenalty < top.costPenalty - 0.2) wins.push('预算更从容');
+  if (result.wish.joy > top.wish.joy + 0.5) wins.push(w.joy);
+  if (result.durability > top.durability + 0.5) wins.push(w.dur);
+  if (result.wish.alignment > top.wish.alignment + 0.5) wins.push(w.align);
+  if (result.wish.ease > top.wish.ease + 0.5) wins.push(w.ease);
+  if (result.costPenalty < top.costPenalty - 0.2) wins.push(copy.compare.budgetWin);
 
   let text;
   if (deficits.length) {
-    text = `比第一名低 ${gap.toFixed(1)} 分：主要输在${deficits.slice(0, 2).join('与')}`;
+    text = copy.compare.deficits(gap.toFixed(1), deficits);
   } else if (gap > 0) {
-    text = `和第一名只差 ${gap.toFixed(1)} 分，几乎打成平手`;
+    text = copy.compare.close(gap.toFixed(1));
   } else {
-    text = '和第一名同分，只是排序规则把它放在了后面';
+    text = copy.compare.tie;
   }
-  if (wins.length) text += `；但它的${wins.slice(0, 2).join('、')}更有优势`;
+  if (wins.length) text += copy.compare.wins(wins);
 
   return { text, deficits, wins };
 }
 
-function buildVerdict(results, scenario) {
+function buildVerdict(results, scenario, copy, locale) {
   if (!results.length) return null;
   const top = results[0];
   const runner = results[1] || null;
   const gap = runner ? round1(top.score - runner.score) : null;
   const allOverBudget = results.every((r) => r.overBudget);
+  const v = copy.verdict;
+  const price = fmtMoney(top.wish.price, locale);
+  const budget = fmtMoney(scenario.budget, locale);
 
   let tone = 'clear';
-  let clarity = '清晰';
+  let clarity = v.clarity.clear;
   let headline = '';
   let subline = '';
 
   if (top.overBudget) {
     tone = 'warn';
-    clarity = '受限';
+    clarity = v.clarity.constrained;
     if (allOverBudget) {
-      headline = '预算装不下任何一个愿望';
-      subline = `所有候选都超预算。先把预算调高，或换一个更轻的愿望——『${top.wish.title}』只是眼下最不坏的那个。`;
+      headline = v.overAllHeadline;
+      subline = v.overAllSubline(top.wish.title);
     } else {
-      headline = '第一名也超出了预算';
-      subline = `『${top.wish.title}』分数最高，但 ¥${fmtMoney(top.wish.price)} 高过你的预算 ¥${fmtMoney(scenario.budget)}。别硬撑，调预算或换选项。`;
+      headline = v.overOneHeadline;
+      subline = v.overOneSubline(top.wish.title, price, budget);
     }
   } else if (top.score < 5) {
     tone = 'cool';
-    clarity = '观望';
-    headline = '这次，也许可以先不选';
-    subline = '最高分还不到 5 分。留白也是选择，等一个更让你心动的愿望出现。';
+    clarity = v.clarity.hold;
+    headline = v.holdHeadline;
+    subline = v.holdSubline;
   } else if (!runner) {
     tone = 'calm';
-    clarity = '唯一';
-    headline = '只有一个候选，不用纠结';
-    subline = '没有比较就没有内耗。如果它已经让你满意，就把机会留给它。';
+    clarity = v.clarity.only;
+    headline = v.onlyHeadline;
+    subline = v.onlySubline;
   } else if (gap >= 1.2) {
     tone = 'clear';
-    clarity = '清晰';
-    headline = '答案很清晰，就是它';
-    subline = `领先第二名 ${gap.toFixed(1)} 分，几乎没有悬念。`;
+    clarity = v.clarity.clear;
+    headline = v.clearHeadline;
+    subline = v.clearSubline(gap.toFixed(1));
   } else if (gap >= 0.5) {
     tone = 'clear';
-    clarity = '明确';
-    headline = '它值得这次机会';
-    subline = `领先第二名 ${gap.toFixed(1)} 分，优势看得见，也不妨瞄一眼备选。`;
+    clarity = v.clarity.solid;
+    headline = v.solidHeadline;
+    subline = v.solidSubline(gap.toFixed(1));
   } else {
     tone = 'close';
-    clarity = '胶着';
-    headline = '两强相争，差的是最后半票';
-    subline = `前两名只差 ${gap.toFixed(1)} 分，理性分几乎打平。看哪个更让你舍不得，或者把半票交给天意。`;
+    clarity = v.clarity.close;
+    headline = v.closeHeadline;
+    subline = v.closeSubline(gap.toFixed(1));
   }
 
   return { tone, clarity, headline, subline, gap, top, runner, allOverBudget };
@@ -481,11 +519,16 @@ function buildVerdict(results, scenario) {
 
 /**
  * 给全部愿望打分、排序并生成解释。
- * @returns {{scenario: object, results: Array, verdict: object|null}}
+ * @param {Array} rawWishes
+ * @param {object} rawScenario
+ * @param {'zh'|'en'} lang
+ * @returns {{scenario: object, results: Array, verdict: object|null, lang: string}}
  */
-export function scoreAll(rawWishes = [], rawScenario = {}) {
+export function scoreAll(rawWishes = [], rawScenario = {}, lang = 'zh') {
+  const locale = normalizeLang(lang);
+  const copy = getCopy(locale);
   const scenario = normalizeScenario(rawScenario);
-  const results = (Array.isArray(rawWishes) ? rawWishes : []).map((wish) => scoreWish(wish, scenario));
+  const results = (Array.isArray(rawWishes) ? rawWishes : []).map((wish) => scoreWish(wish, scenario, locale));
 
   results.sort(
     (a, b) =>
@@ -501,42 +544,53 @@ export function scoreAll(rawWishes = [], rawScenario = {}) {
 
   const top = results[0] || null;
   results.forEach((r) => {
-    r.reasons = buildReasons(r, scenario, results.length);
-    r.caveats = buildCaveats(r);
-    r.compare = top && r !== top ? compareToTop(r, top) : null;
+    r.reasons = buildReasons(r, scenario, results.length, copy, locale);
+    r.caveats = buildCaveats(r, copy, locale);
+    r.compare = top && r !== top ? compareToTop(r, top, copy) : { text: copy.compare.topNote, deficits: [], wins: [] };
   });
 
-  return { scenario, results, verdict: buildVerdict(results, scenario) };
+  return { scenario, results, verdict: buildVerdict(results, scenario, copy, locale), lang: locale };
 }
 
-/** 生成可复制的纯文本裁决书 */
-export function buildSummaryText(analysis) {
+/** 生成可复制的纯文本裁决书（按分析结果语言输出，也可显式指定） */
+export function buildSummaryText(analysis, lang = analysis?.lang || 'zh') {
+  const locale = normalizeLang(lang);
+  const copy = getCopy(locale);
   const { scenario, results, verdict } = analysis;
   if (!results.length) return '';
   const top = results[0];
-  const prio = PRIORITIES[scenario.priority];
-  const opp = OPPORTUNITIES[scenario.opportunity];
+  const prio = copy.priorities[scenario.priority];
+  const opp = copy.opportunities[scenario.opportunity];
   const lines = [
-    '【Wish List · 愿望裁决书】',
-    `情境：预算 ¥${fmtMoney(scenario.budget)} ｜ 精力 ${scenario.energy}/10 ｜ ${prio.label}优先 ｜ ${opp.label}`,
+    copy.summary.title,
+    copy.summary.context(fmtMoney(scenario.budget, locale), scenario.energy, prio.label, opp.label),
     '',
-    `唯一推荐：${top.wish.title}（${top.score.toFixed(1)} / 10）`,
-    `评语：${verdict.headline}。${verdict.subline}`,
-    '理由：',
+    copy.summary.pick(top.wish.title, top.score.toFixed(1)),
+    copy.summary.verdict(verdict.headline, verdict.subline),
+    copy.summary.reasons,
     ...top.reasons.map((r) => `· ${r}`),
   ];
   if (top.caveats.length) {
-    lines.push('也要看清：', ...top.caveats.map((c) => `· ${c}`));
+    lines.push(copy.summary.caveats, ...top.caveats.map((c) => `· ${c}`));
   }
   if (results.length > 1) {
-    lines.push('', '其他候选：');
+    lines.push('', copy.summary.others);
     results.slice(1).forEach((r) => {
-      lines.push(`${r.rank}. ${r.wish.title} — ${r.score.toFixed(1)} 分（${r.compare ? r.compare.text : ''}）`);
+      const scoreText = locale === 'en' ? `${r.score.toFixed(1)} / 10` : `${r.score.toFixed(1)} 分`;
+      lines.push(`${r.rank}. ${r.wish.title} — ${scoreText} (${r.compare ? r.compare.text : ''})`);
     });
   }
   if (scenario.mystic && top.hexagram) {
-    lines.push('', `今日天意：${top.hexagram.name}（${top.hexagram.tierLabel}）· ${top.hexagram.phrase}（${top.fortune >= 0 ? '+' : ''}${top.fortune.toFixed(1)}）`);
+    lines.push(
+      '',
+      copy.summary.hex(
+        top.hexagram.name,
+        top.hexagram.tierLabel,
+        top.hexagram.phrase,
+        `${top.fortune >= 0 ? '+' : ''}${top.fortune.toFixed(1)}`,
+      ),
+    );
   }
-  lines.push('', '—— 来自 Wish List · 愿望裁决所');
+  lines.push('', copy.summary.footer);
   return lines.join('\n');
 }

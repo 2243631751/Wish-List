@@ -1,13 +1,12 @@
 import {
   scoreAll,
   scoreWish,
-  PRIORITIES,
-  CATEGORIES,
-  WEIGHT_LABELS,
   buildSummaryText,
 } from './scoring.js';
+import { getCopy } from './copy.js';
+import { t, applyI18n } from './i18n.js';
 import { linesTopDown } from './hexagram.js';
-import { createDefaultWishDraft } from './sample-data.js';
+import { createDefaultWishDraft, displayWishTitle } from './sample-data.js';
 import { loadState, saveState, resetSampleState } from './storage.js';
 import { fmtMoney, fmtDate, truncate } from './format.js';
 import { renderCertificate, downloadCanvas } from './poster.js';
@@ -86,7 +85,32 @@ const els = {
   confirmBody: $('#confirmBody'),
   confirmOkBtn: $('#confirmOkBtn'),
   toastStack: $('#toastStack'),
+  langSwitch: $('#langSwitch'),
 };
+
+/* --------------------------------------------------------------------------
+   Language helpers
+   -------------------------------------------------------------------------- */
+
+const lang = () => state.lang || 'zh';
+const copy = () => getCopy(lang());
+
+/** 示例愿望在英文模式下显示英文标题；用户自己写的愿望永远原样保留 */
+function localizedWishes() {
+  const L = lang();
+  return state.wishes.map((wish) =>
+    wish.sample ? { ...wish, title: displayWishTitle(wish, L) } : wish,
+  );
+}
+
+function countLabel(n) {
+  if (lang() === 'en') return `${n} wish${n === 1 ? '' : 'es'}`;
+  return `${n} 个`;
+}
+
+function scoreWithUnit(score) {
+  return lang() === 'en' ? `${score.toFixed(1)} / 10` : `${score.toFixed(1)} 分`;
+}
 
 /* --------------------------------------------------------------------------
    Small helpers
@@ -115,17 +139,20 @@ function setRangeFill(input) {
 }
 
 function energyWord(energy) {
-  if (energy <= 3) return '省电模式';
-  if (energy <= 6) return '日常余量';
-  if (energy <= 8) return '精力不错';
-  return '电量满格';
+  if (energy <= 3) return t(lang(), 'energy.low');
+  if (energy <= 6) return t(lang(), 'energy.mid');
+  if (energy <= 8) return t(lang(), 'energy.good');
+  return t(lang(), 'energy.full');
 }
 
 function pctLabel(result) {
+  const L = lang();
   if (result.overBudget) {
-    return result.priceShare === null ? '预算 ¥0' : `超预算 ${Math.round(result.priceShare * 100)}%`;
+    return result.priceShare === null
+      ? t(L, 'pct.zeroBudget')
+      : t(L, 'pct.overPct', { pct: Math.round(result.priceShare * 100) });
   }
-  return `占预算 ${Math.round((result.priceShare || 0) * 100)}%`;
+  return t(L, 'pct.share', { pct: Math.round((result.priceShare || 0) * 100) });
 }
 
 function yaoHTML(hexagram, sizeClass = '') {
@@ -138,7 +165,7 @@ function yaoHTML(hexagram, sizeClass = '') {
     .join('');
 }
 
-function askConfirm({ title, body, confirmLabel = '确定' }) {
+function askConfirm({ title, body, confirmLabel = t(lang(), 'confirm.ok') }) {
   return new Promise((resolve) => {
     els.confirmTitle.textContent = title;
     els.confirmBody.textContent = body;
@@ -207,7 +234,7 @@ function saveAndRender(options = {}) {
 }
 
 function render({ syncControls = true } = {}) {
-  analysis = scoreAll(state.wishes, state.scenario);
+  analysis = scoreAll(localizedWishes(), state.scenario, lang());
   renderHero();
   if (syncControls) syncScenarioControls();
   renderResults();
@@ -215,14 +242,15 @@ function render({ syncControls = true } = {}) {
 }
 
 function renderHero() {
-  els.heroCount.textContent = `${state.wishes.length} 个`;
-  els.heroBudget.textContent = `¥${fmtMoney(state.scenario.budget)}`;
+  const L = lang();
+  els.heroCount.textContent = countLabel(state.wishes.length);
+  els.heroBudget.textContent = `¥${fmtMoney(state.scenario.budget, L)}`;
   const top = analysis.results[0];
   if (!top) {
-    els.heroTop.textContent = '等待录入';
+    els.heroTop.textContent = t(L, 'hero.waiting');
     els.heroTop.removeAttribute('title');
   } else {
-    els.heroTop.textContent = `${top.wish.title} · ${top.score.toFixed(1)} 分`;
+    els.heroTop.textContent = `${top.wish.title} · ${scoreWithUnit(top.score)}`;
     els.heroTop.title = top.wish.title;
   }
 }
@@ -242,7 +270,7 @@ function syncScenarioControls() {
   $$('button[data-priority]', els.priorityChips).forEach((btn) => {
     btn.setAttribute('aria-checked', String(btn.dataset.priority === state.scenario.priority));
   });
-  els.priorityHint.textContent = PRIORITIES[state.scenario.priority].sub;
+  els.priorityHint.textContent = copy().priorities[state.scenario.priority].sub;
 
   $$('button[data-opportunity]', els.opportunitySeg).forEach((btn) => {
     btn.setAttribute('aria-checked', String(btn.dataset.opportunity === state.scenario.opportunity));
@@ -257,16 +285,18 @@ function syncScenarioControls() {
 
 function renderResults() {
   const { results, verdict } = analysis;
+  const L = lang();
+  const c = copy();
 
   if (!results.length) {
     els.results.innerHTML = `
       <div class="empty-state">
         <div class="empty-mark" aria-hidden="true">愿</div>
-        <h2>愿望池还是空的。</h2>
-        <p>先写下那个最近总在你脑子里打转的愿望。哪怕只有一个，也算开始。</p>
+        <h2>${escapeHTML(t(L, 'empty.title'))}</h2>
+        <p>${escapeHTML(t(L, 'empty.body'))}</p>
         <div class="empty-actions">
-          <button type="button" class="btn btn-cinnabar" data-action="add">写下第一个愿望</button>
-          <button type="button" class="btn btn-ghost" data-action="reset-sample">先看看示例</button>
+          <button type="button" class="btn btn-cinnabar" data-action="add">${escapeHTML(t(L, 'empty.add'))}</button>
+          <button type="button" class="btn btn-ghost" data-action="reset-sample">${escapeHTML(t(L, 'empty.sample'))}</button>
         </div>
       </div>`;
     return;
@@ -280,25 +310,28 @@ function renderResults() {
     : null;
   const allSample = state.wishes.every((w) => w.sample);
 
-  const cat = CATEGORIES[top.wish.category];
+  const cat = c.categories[top.wish.category];
   const warnTop = verdict.tone === 'warn';
-  const kickerLabel = warnTop ? 'THE ONE · 分数最高，但超预算' : 'THE ONE · 本次最值得';
-  const lockLabel = warnTop ? '仍要选它' : '就选它了';
+  const kickerLabel = t(L, warnTop ? 'results.kickerWarn' : 'results.kicker');
+  const lockLabel = t(L, warnTop ? 'results.lockWarn' : 'results.lock');
   const lockedChip = lockedThis
-    ? `<span class="locked-chip">已锁定 · ${escapeHTML(fmtDate(decision.lockedAt, 'dots'))}</span>`
+    ? `<span class="locked-chip">${escapeHTML(t(L, 'results.lockedChip', { date: fmtDate(decision.lockedAt, 'dots', L) }))}</span>`
     : '';
   const actions = lockedThis
-    ? `<button class="btn btn-cinnabar" type="button" data-action="view-cert">查看裁决书</button>
-       <button class="btn btn-text" type="button" data-action="unlock">重新考虑</button>`
-    : `<button class="btn btn-cinnabar" type="button" data-action="lock">${lockLabel}</button>
-       <button class="btn btn-ghost" type="button" data-action="copy">复制裁决书</button>`;
+    ? `<button class="btn btn-cinnabar" type="button" data-action="view-cert">${escapeHTML(t(L, 'results.viewCert'))}</button>
+       <button class="btn btn-text" type="button" data-action="unlock">${escapeHTML(t(L, 'results.unlock'))}</button>`
+    : `<button class="btn btn-cinnabar" type="button" data-action="lock">${escapeHTML(lockLabel)}</button>
+       <button class="btn btn-ghost" type="button" data-action="copy">${escapeHTML(t(L, 'results.copy'))}</button>`;
 
   let lockedNote = '';
   if (decision && !lockedThis) {
     if (lockedOtherResult) {
-      lockedNote = `<p class="locked-note">你之前锁定的是 <strong>${escapeHTML(decision.title)}</strong>，它现在排第 ${lockedOtherResult.rank} 位。要改主意，就重新选一次。</p>`;
+      lockedNote = `<p class="locked-note">${t(L, 'results.lockedOther', {
+        title: escapeHTML(decision.title),
+        rank: lockedOtherResult.rank,
+      })}</p>`;
     } else {
-      lockedNote = `<p class="locked-note">你之前锁定的愿望已经不在池子里了，可以重新选择。</p>`;
+      lockedNote = `<p class="locked-note">${escapeHTML(t(L, 'results.lockedGone'))}</p>`;
     }
   }
 
@@ -307,13 +340,13 @@ function renderResults() {
       <div class="top-main">
         <div class="top-kicker">
           <span class="dot" aria-hidden="true"></span>
-          <span>${kickerLabel}</span>
+          <span>${escapeHTML(kickerLabel)}</span>
           ${lockedChip}
         </div>
         <div class="top-title-line">
           <h2 class="top-title">${escapeHTML(top.wish.title)}</h2>
-          <span class="tag">${cat.label}</span>
-          ${top.overBudget ? '<span class="tag tag-warn">超预算</span>' : ''}
+          <span class="tag">${escapeHTML(cat.label)}</span>
+          ${top.overBudget ? `<span class="tag tag-warn">${escapeHTML(t(L, 'results.tagOver'))}</span>` : ''}
         </div>
         <p class="top-verdict">
           <strong>${escapeHTML(verdict.headline)}</strong>
@@ -323,10 +356,10 @@ function renderResults() {
           ${top.reasons.map((reason) => `<li>${escapeHTML(reason)}</li>`).join('')}
         </ul>
         <div class="top-meta-row">
-          <span>¥${fmtMoney(top.wish.price)}</span>
-          <span>${pctLabel(top)}</span>
-          <span>省心 ${top.wish.ease}/10</span>
-          <span>契合 ${top.wish.alignment}/10</span>
+          <span>¥${fmtMoney(top.wish.price, L)}</span>
+          <span>${escapeHTML(pctLabel(top))}</span>
+          <span>${escapeHTML(t(L, 'results.ease', { v: top.wish.ease }))}</span>
+          <span>${escapeHTML(t(L, 'results.align', { v: top.wish.alignment }))}</span>
         </div>
         <div class="top-actions">${actions}</div>
         ${lockedNote}
@@ -342,9 +375,9 @@ function renderResults() {
             <span class="score-big">${top.score.toFixed(1)}</span>
             <span class="score-denom">/ 10</span>
           </div>
-          <div class="stamp-seal" aria-hidden="true"><span>宜</span><small>行动</small></div>
+          <div class="stamp-seal" aria-hidden="true"><span>${escapeHTML(t(L, 'results.sealTop'))}</span><small>${escapeHTML(t(L, 'results.sealBottom'))}</small></div>
         </div>
-        <div class="ring-caption">综合评分 · ${escapeHTML(verdict.clarity)}</div>
+        <div class="ring-caption">${escapeHTML(t(L, 'results.ringCaption', { clarity: verdict.clarity }))}</div>
       </div>
     </article>`;
 
@@ -353,8 +386,8 @@ function renderResults() {
   const gapStrip = `
     <div class="gap-strip">
       <div class="gap-copy">
-        <span class="gap-label">${runner ? '领先第 2 名' : '候选数量'}</span>
-        <strong>${runner ? `${gapValue} 分` : '仅 1 个'}</strong>
+        <span class="gap-label">${escapeHTML(t(L, runner ? 'gap.lead' : 'gap.count'))}</span>
+        <strong>${runner ? escapeHTML(t(L, 'gap.points', { gap: gapValue })) : escapeHTML(t(L, 'gap.onlyOne'))}</strong>
       </div>
       <div class="gap-visual">
         <div class="gap-lines">
@@ -363,11 +396,11 @@ function renderResults() {
         </div>
         <div class="gap-legend">
           <span>${escapeHTML(top.wish.title)} · ${top.score.toFixed(1)}</span>
-          ${runner ? `<span>${escapeHTML(runner.wish.title)} · ${runner.score.toFixed(1)}</span>` : '<span>暂无其他候选</span>'}
+          ${runner ? `<span>${escapeHTML(runner.wish.title)} · ${runner.score.toFixed(1)}</span>` : `<span>${escapeHTML(t(L, 'gap.noRunner'))}</span>`}
         </div>
       </div>
       <div class="gap-clarity">
-        <span>选择清晰度</span>
+        <span>${escapeHTML(t(L, 'gap.clarity'))}</span>
         <strong>${escapeHTML(verdict.clarity)}</strong>
       </div>
     </div>`;
@@ -376,15 +409,15 @@ function renderResults() {
     <div class="ledger-head">
       <div class="ledger-title">
         <div class="section-kicker"><span class="sec-no">02</span><span>THE RANKING</span></div>
-        <h2>所有愿望，排个序</h2>
-        <p>点开任意一行，看它的 10 / 10 / 10 与得失理由。</p>
+        <h2>${escapeHTML(t(L, 'ledger.title'))}</h2>
+        <p>${escapeHTML(t(L, 'ledger.lede'))}</p>
       </div>
-      <div class="view-toggle" role="group" aria-label="切换视图">
-        <button type="button" data-view="ledger" aria-pressed="${ui.view === 'ledger'}">清单</button>
-        <button type="button" data-view="matrix" aria-pressed="${ui.view === 'matrix'}">矩阵</button>
+      <div class="view-toggle" role="group" aria-label="${escapeHTML(t(L, 'ledger.toggleAria'))}">
+        <button type="button" data-view="ledger" aria-pressed="${ui.view === 'ledger'}">${escapeHTML(t(L, 'ledger.list'))}</button>
+        <button type="button" data-view="matrix" aria-pressed="${ui.view === 'matrix'}">${escapeHTML(t(L, 'ledger.matrix'))}</button>
       </div>
     </div>
-    ${allSample ? `<div class="sample-note"><span>这是一组示例愿望，方便你先看效果——预算、分数和理由都会跟着你的设定实时变化。</span><button type="button" data-action="clear">清空，写我自己的</button></div>` : ''}`;
+    ${allSample ? `<div class="sample-note"><span>${escapeHTML(t(L, 'ledger.sampleNote'))}</span><button type="button" data-action="clear">${escapeHTML(t(L, 'ledger.sampleClear'))}</button></div>` : ''}`;
 
   const body = ui.view === 'matrix' ? renderMatrix(results) : renderLedger(results);
 
@@ -396,8 +429,10 @@ function renderLedger(results) {
 }
 
 function renderWishRow(result) {
+  const L = lang();
+  const c = copy();
   const w = result.wish;
-  const cat = CATEGORIES[w.category];
+  const cat = c.categories[w.category];
   const open = ui.expanded.has(w.id);
   const isTop = result.rank === 1;
   const locked = state.decision?.wishId === w.id;
@@ -407,13 +442,13 @@ function renderWishRow(result) {
     .join('');
 
   const caveatsBlock = result.caveats.length
-    ? `<ul class="detail-list warn">${result.caveats.map((c) => `<li>${escapeHTML(c)}</li>`).join('')}</ul>`
-    : `<ul class="detail-list neutral"><li>没有明显硬伤——剩下的只是你想不想。</li></ul>`;
+    ? `<ul class="detail-list warn">${result.caveats.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>`
+    : `<ul class="detail-list neutral"><li>${escapeHTML(t(L, 'row.noCaveat'))}</li></ul>`;
 
   const weightRows = ['joy', 'dur', 'align', 'ease']
     .map((key) => {
       const pct = Math.round(result.weights[key] * 100);
-      return `<div class="weight-row"><span class="w-name">${WEIGHT_LABELS[key]}</span><span class="w-track"><i style="width:${pct}%"></i></span><b>${pct}%</b></div>`;
+      return `<div class="weight-row"><span class="w-name">${escapeHTML(c.weights[key])}</span><span class="w-track"><i style="width:${pct}%"></i></span><b>${pct}%</b></div>`;
     })
     .join('');
 
@@ -422,8 +457,8 @@ function renderWishRow(result) {
          <div class="hex-lines" aria-hidden="true">${yaoHTML(result.hexagram)}</div>
          <div class="hex-copy">
            <div class="hex-top">
-             <span class="hex-tier">${result.hexagram.tierLabel}</span>
-             <strong>${result.hexagram.name}</strong>
+             <span class="hex-tier">${escapeHTML(result.hexagram.tierLabel)}</span>
+             <strong>${escapeHTML(result.hexagram.name)}</strong>
              <span class="hex-fate">${result.fortune >= 0 ? '+' : ''}${result.fortune.toFixed(1)}</span>
            </div>
            <p>${escapeHTML(result.hexagram.phrase)}</p>
@@ -431,9 +466,8 @@ function renderWishRow(result) {
        </div>`
     : '';
 
-  const compareNote = result.compare
-    ? `<p class="compare-note">${escapeHTML(result.compare.text)}</p>`
-    : `<p class="compare-note">目前排在第 1 位。改动左侧情境，排序会立刻重算。</p>`;
+  const compareText = result.compare ? result.compare.text : c.compare.topNote;
+  const compareNote = `<p class="compare-note">${escapeHTML(compareText)}</p>`;
 
   return `
     <details class="wish-row ${isTop ? 'is-top' : ''} ${result.overBudget ? 'is-over' : ''}" data-id="${escapeHTML(w.id)}" ${open ? 'open' : ''}>
@@ -442,13 +476,13 @@ function renderWishRow(result) {
         <span class="wish-info">
           <span class="wish-line">
             <span class="wish-title">${escapeHTML(w.title)}</span>
-            <span class="tag">${cat.label}</span>
-            ${result.overBudget ? '<span class="tag tag-warn">超预算</span>' : ''}
-            ${locked ? '<span class="tag tag-locked">已锁定</span>' : ''}
+            <span class="tag">${escapeHTML(cat.label)}</span>
+            ${result.overBudget ? `<span class="tag tag-warn">${escapeHTML(t(L, 'results.tagOver'))}</span>` : ''}
+            ${locked ? `<span class="tag tag-locked">${escapeHTML(t(L, 'results.tagLocked'))}</span>` : ''}
           </span>
           <span class="wish-sub">
-            <span>¥${fmtMoney(w.price)}</span>
-            <span>${pctLabel(result)}</span>
+            <span>¥${fmtMoney(w.price, L)}</span>
+            <span>${escapeHTML(pctLabel(result))}</span>
             <span>${escapeHTML(pctExpiring(w.expiring))}</span>
           </span>
           <span class="wish-horizons" aria-hidden="true">
@@ -464,42 +498,42 @@ function renderWishRow(result) {
       <div class="wish-detail">
         <div class="horizon-grid">
           <div class="horizon now">
-            <div class="horizon-head"><span class="h-label">10 分钟后</span><span class="h-val">${result.subs.now.toFixed(1)}</span></div>
+            <div class="horizon-head"><span class="h-label">${escapeHTML(t(L, 'horizon.now'))}</span><span class="h-val">${result.subs.now.toFixed(1)}</span></div>
             <div class="h-bar"><i style="width:${result.subs.now * 10}%"></i></div>
-            <p>当下的心动，减去钱包的肉疼。</p>
+            <p>${escapeHTML(t(L, 'horizon.nowDesc'))}</p>
           </div>
           <div class="horizon mid">
-            <div class="horizon-head"><span class="h-label">10 个月后</span><span class="h-val">${result.subs.mid.toFixed(1)}</span></div>
+            <div class="horizon-head"><span class="h-label">${escapeHTML(t(L, 'horizon.mid'))}</span><span class="h-val">${result.subs.mid.toFixed(1)}</span></div>
             <div class="h-bar"><i style="width:${result.subs.mid * 10}%"></i></div>
-            <p>享乐适应之后，还剩下多少。</p>
+            <p>${escapeHTML(t(L, 'horizon.midDesc'))}</p>
           </div>
           <div class="horizon long">
-            <div class="horizon-head"><span class="h-label">10 年后</span><span class="h-val">${result.subs.long.toFixed(1)}</span></div>
+            <div class="horizon-head"><span class="h-label">${escapeHTML(t(L, 'horizon.long'))}</span><span class="h-val">${result.subs.long.toFixed(1)}</span></div>
             <div class="h-bar"><i style="width:${result.subs.long * 10}%"></i></div>
-            <p>十年后回看，它是否仍经得起推敲。</p>
+            <p>${escapeHTML(t(L, 'horizon.longDesc'))}</p>
           </div>
         </div>
         <div class="breakdown">
           <div>
             <div class="detail-block">
-              <h4>为什么它拿到这个分</h4>
+              <h4>${escapeHTML(t(L, 'detail.why'))}</h4>
               <ul class="detail-list plus">${reasons}</ul>
             </div>
             <div class="detail-block">
-              <h4>也要看清</h4>
+              <h4>${escapeHTML(t(L, 'detail.caveats'))}</h4>
               ${caveatsBlock}
             </div>
           </div>
           <aside class="detail-side">
             <div class="weight-box">
-              <span>当前权重 · ${PRIORITIES[analysis.scenario.priority].label}优先</span>
+              <span>${escapeHTML(t(L, 'detail.weight', { label: c.priorities[analysis.scenario.priority].label }))}</span>
               ${weightRows}
             </div>
             ${hexBox}
             ${compareNote}
             <div class="detail-actions">
-              <button type="button" class="btn btn-small btn-ghost" data-action="edit" data-id="${escapeHTML(w.id)}">编辑</button>
-              <button type="button" class="btn btn-small btn-ghost-danger" data-action="delete" data-id="${escapeHTML(w.id)}">移出愿望池</button>
+              <button type="button" class="btn btn-small btn-ghost" data-action="edit" data-id="${escapeHTML(w.id)}">${escapeHTML(t(L, 'detail.edit'))}</button>
+              <button type="button" class="btn btn-small btn-ghost-danger" data-action="delete" data-id="${escapeHTML(w.id)}">${escapeHTML(t(L, 'detail.delete'))}</button>
             </div>
           </aside>
         </div>
@@ -508,27 +542,30 @@ function renderWishRow(result) {
 }
 
 function pctExpiring(key) {
-  return { once: '错过不再', dated: '有期限', open: '随时可做' }[key] || '随时可做';
+  const c = copy();
+  return (c.expiring[key] || c.expiring.open).label;
 }
 
 function renderMatrix(results) {
+  const L = lang();
+  const c = copy();
   const rows = results
     .map((r) => {
-      const cat = CATEGORIES[r.wish.category];
+      const cat = c.categories[r.wish.category];
       const share = r.overBudget
         ? r.priceShare === null
-          ? '超预算'
-          : `超 ${Math.round(r.priceShare * 100)}%`
+          ? t(L, 'pct.over')
+          : t(L, 'pct.overShort', { pct: Math.round(r.priceShare * 100) })
         : `${Math.round((r.priceShare || 0) * 100)}%`;
       return `
         <tr class="${r.rank === 1 ? 'is-top' : ''} ${r.overBudget ? 'is-over' : ''}">
           <td class="m-rank">${pad2(r.rank)}</td>
-          <td><span class="m-wish">${escapeHTML(r.wish.title)}</span><span class="m-sub">${cat.label} · ¥${fmtMoney(r.wish.price)}</span></td>
+          <td><span class="m-wish">${escapeHTML(r.wish.title)}</span><span class="m-sub">${escapeHTML(cat.label)} · ¥${fmtMoney(r.wish.price, L)}</span></td>
           <td class="m-num m-score">${r.score.toFixed(1)}</td>
           <td class="m-num">${r.subs.now.toFixed(1)}</td>
           <td class="m-num">${r.subs.mid.toFixed(1)}</td>
           <td class="m-num">${r.subs.long.toFixed(1)}</td>
-          <td class="m-num ${r.overBudget ? 'm-over' : ''}">${share}</td>
+          <td class="m-num ${r.overBudget ? 'm-over' : ''}">${escapeHTML(share)}</td>
           <td class="m-num">${r.wish.ease}/10</td>
           <td class="m-num">${r.wish.alignment}/10</td>
         </tr>`;
@@ -540,7 +577,7 @@ function renderMatrix(results) {
       <table class="matrix">
         <thead>
           <tr>
-            <th>#</th><th>愿望</th><th>综合</th><th>10 分钟后</th><th>10 个月后</th><th>10 年后</th><th>预算占用</th><th>省心</th><th>契合</th>
+            <th>#</th><th>${escapeHTML(t(L, 'matrix.wish'))}</th><th>${escapeHTML(t(L, 'matrix.total'))}</th><th>${escapeHTML(t(L, 'matrix.now'))}</th><th>${escapeHTML(t(L, 'matrix.mid'))}</th><th>${escapeHTML(t(L, 'matrix.long'))}</th><th>${escapeHTML(t(L, 'matrix.budget'))}</th><th>${escapeHTML(t(L, 'matrix.ease'))}</th><th>${escapeHTML(t(L, 'matrix.align'))}</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -553,6 +590,7 @@ function renderMatrix(results) {
    -------------------------------------------------------------------------- */
 
 function renderMystic() {
+  const L = lang();
   if (!state.scenario.mystic) {
     els.mysticReadout.hidden = true;
     els.mysticReadout.innerHTML = '';
@@ -563,7 +601,7 @@ function renderMystic() {
   const top = analysis.results[0];
 
   if (!top) {
-    els.mysticReadout.innerHTML = `<p class="hex-empty">写下一个愿望，再来摇一卦。</p>`;
+    els.mysticReadout.innerHTML = `<p class="hex-empty">${escapeHTML(t(L, 'mystic.empty'))}</p>`;
     return;
   }
 
@@ -573,16 +611,16 @@ function renderMystic() {
       <div class="hex-lines" aria-hidden="true">${yaoHTML(hex)}</div>
       <div class="hex-copy">
         <div class="hex-top">
-          <span class="hex-tier">${hex.tierLabel}</span>
-          <strong>${hex.name}</strong>
+          <span class="hex-tier">${escapeHTML(hex.tierLabel)}</span>
+          <strong>${escapeHTML(hex.name)}</strong>
           <span class="hex-fate">${top.fortune >= 0 ? '+' : ''}${top.fortune.toFixed(1)}</span>
         </div>
         <p>${escapeHTML(hex.phrase)}</p>
       </div>
     </div>
     <div class="mystic-actions">
-      <span class="hex-target">当前首选 · ${escapeHTML(truncate(top.wish.title, 12))}</span>
-      <button type="button" class="btn btn-text btn-small" data-action="draw">再摇一卦 ↻</button>
+      <span class="hex-target">${escapeHTML(t(L, 'mystic.target', { title: truncate(top.wish.title, 12) }))}</span>
+      <button type="button" class="btn btn-text btn-small" data-action="draw">${escapeHTML(t(L, 'mystic.draw'))}</button>
     </div>`;
 }
 
@@ -627,57 +665,63 @@ function readWishForm() {
 }
 
 function updateWishPreview() {
+  const L = lang();
+  const c = copy();
   const draft = readWishForm();
   if (!draft.title) {
-    els.previewScore.textContent = '待评';
+    els.previewScore.textContent = t(L, 'wish.previewEmpty');
     els.previewScore.classList.add('is-empty');
-    els.previewMeta.textContent = '填好名称即可加入';
+    els.previewMeta.textContent = t(L, 'wish.liveEmpty');
     els.previewRank.textContent = '';
     return;
   }
 
-  const others = state.wishes.filter((w) => w.id !== ui.editingId);
+  const others = localizedWishes().filter((w) => w.id !== ui.editingId);
   const draftWish = {
     ...draft,
     id: ui.editingId || '__draft__',
     createdAt: new Date().toISOString(),
   };
-  const single = scoreWish(draftWish, state.scenario);
+  const single = scoreWish(draftWish, state.scenario, L);
 
   els.previewScore.classList.remove('is-empty');
   els.previewScore.textContent = single.score.toFixed(1);
   const shareText = single.overBudget
-    ? '超出预算'
+    ? t(L, 'wish.previewOver')
     : draft.price === 0
-      ? '免费'
-      : `占预算 ${Math.round((single.priceShare || 0) * 100)}%`;
-  els.previewMeta.textContent = `${CATEGORIES[draft.category].label} · ¥${fmtMoney(draft.price)} · ${shareText}`;
+      ? t(L, 'wish.previewFree')
+      : t(L, 'pct.share', { pct: Math.round((single.priceShare || 0) * 100) });
+  els.previewMeta.textContent = `${c.categories[draft.category].label} · ¥${fmtMoney(draft.price, L)} · ${shareText}`;
 
   if (!others.length) {
-    els.previewRank.textContent = '加入后就是唯一候选';
+    els.previewRank.textContent = t(L, 'preview.only');
     return;
   }
 
-  const combined = scoreAll([...others, draftWish], state.scenario);
+  const combined = scoreAll([...others, draftWish], state.scenario, L);
   const dr = combined.results.find((r) => r.wish.id === draftWish.id);
   const top = combined.results[0];
   if (dr.rank === 1) {
     const runner = combined.results[1];
     const gap = runner ? dr.score - runner.score : 0;
-    els.previewRank.textContent = `会排在第 1 位 · 领先 ${gap.toFixed(1)} 分`;
+    els.previewRank.textContent = t(L, 'preview.rank1', { gap: gap.toFixed(1) });
   } else {
-    els.previewRank.textContent = `当前第 ${dr.rank} 名 · 比第 1 名低 ${(top.score - dr.score).toFixed(1)} 分`;
+    els.previewRank.textContent = t(L, 'preview.rankN', {
+      rank: dr.rank,
+      gap: (top.score - dr.score).toFixed(1),
+    });
   }
 }
 
 function openWishDialog(wishId = null) {
   ui.editingId = wishId;
+  const L = lang();
   const existing = wishId ? state.wishes.find((w) => w.id === wishId) : null;
   const draft = existing ? { ...existing } : createDefaultWishDraft();
 
-  els.wishDialogTitle.textContent = existing ? '编辑这个愿望' : '写下一个愿望';
-  els.wishSubmitBtn.textContent = existing ? '保存修改' : '加入愿望池';
-  els.wishTitle.value = draft.title || '';
+  els.wishDialogTitle.textContent = t(L, existing ? 'wish.editTitle' : 'wish.newTitle');
+  els.wishSubmitBtn.textContent = t(L, existing ? 'wish.submitSave' : 'wish.submitAdd');
+  els.wishTitle.value = existing ? displayWishTitle(existing, L) : '';
   els.wishTitleError.hidden = true;
   els.wishPrice.value = String(draft.price ?? 0);
   ui.draftCategory = draft.category || 'experience';
@@ -710,21 +754,21 @@ function lockDecision() {
   saveState(state);
   render();
   openCertificate(top.wish.id);
-  toast(`已锁定：${top.wish.title}`);
+  toast(t(lang(), 'toast.locked', { title: top.wish.title }));
 }
 
 function unlockDecision() {
   if (!state.decision) return;
   state.decision = null;
   saveAndRender();
-  toast('已解锁，继续慢慢挑');
+  toast(t(lang(), 'toast.unlocked'));
 }
 
 function openCertificate(wishId = state.decision?.wishId) {
   if (!wishId) return;
   const result = analysis.results.find((r) => r.wish.id === wishId);
   if (!result) {
-    toast('这个愿望已经不在池子里了');
+    toast(t(lang(), 'toast.wishGone'));
     return;
   }
   ui.certResultId = result.wish.id;
@@ -734,6 +778,7 @@ function openCertificate(wishId = state.decision?.wishId) {
     scenario: analysis.scenario,
     verdict: analysis.verdict,
     date,
+    lang: lang(),
   });
   if (!els.certDialog.open) els.certDialog.showModal();
 }
@@ -743,7 +788,7 @@ async function copySummary() {
   if (!text) return;
   const ok = await copyText(text);
   if (ok) {
-    toast('裁决书已复制，去发给纠结的自己');
+    toast(t(lang(), 'toast.copied'));
     return;
   }
   els.copyText.value = text;
@@ -752,61 +797,95 @@ async function copySummary() {
     els.copyText.focus();
     els.copyText.select();
   });
-  toast('自动复制没成功，已为你全选文本，按 Ctrl / ⌘ + C 即可');
+  toast(t(lang(), 'toast.copyFailed'));
 }
 
 async function deleteWish(id) {
   const wish = state.wishes.find((w) => w.id === id);
   if (!wish) return;
+  const L = lang();
+  const title = displayWishTitle(wish, L);
   const locked = state.decision?.wishId === id;
   const ok = await askConfirm({
-    title: '把它移出愿望池？',
-    body: `「${wish.title}」会被移出愿望池${locked ? '，已经锁定的决定也会一起取消' : ''}。`,
-    confirmLabel: '移出',
+    title: t(L, 'confirm.delete.title'),
+    body: t(L, 'confirm.delete.body', {
+      title,
+      extra: locked ? t(L, 'confirm.delete.extra') : '',
+    }),
+    confirmLabel: t(L, 'confirm.delete.ok'),
   });
   if (!ok) return;
   state.wishes = state.wishes.filter((w) => w.id !== id);
   if (locked) state.decision = null;
   ui.expanded.delete(id);
   saveAndRender();
-  toast(`已移出：${wish.title}`);
+  toast(t(L, 'toast.removed', { title }));
 }
 
 async function clearAll() {
+  const L = lang();
   if (!state.wishes.length) {
-    toast('愿望池本来就是空的');
+    toast(t(L, 'toast.poolEmpty'));
     return;
   }
   const ok = await askConfirm({
-    title: '清空愿望池？',
-    body: '所有愿望会被移出，已锁定的决定也会取消。预算与精力等情境设定会保留。',
-    confirmLabel: '清空重写',
+    title: t(L, 'confirm.clear.title'),
+    body: t(L, 'confirm.clear.body'),
+    confirmLabel: t(L, 'confirm.clear.ok'),
   });
   if (!ok) return;
   state.wishes = [];
   state.decision = null;
   ui.expanded.clear();
   saveAndRender();
-  toast('愿望池已清空，写点新的吧');
+  toast(t(L, 'toast.cleared'));
 }
 
 async function resetToSample() {
+  const L = lang();
   const hasCustom = state.wishes.some((w) => !w.sample) || state.wishes.length === 0;
   if (hasCustom || state.wishes.length) {
     if (hasCustom) {
       const ok = await askConfirm({
-        title: '恢复示例愿望？',
-        body: '当前的愿望和情境会全部替换为 5 个示例愿望，已锁定的决定也会取消。',
-        confirmLabel: '恢复示例',
+        title: t(L, 'confirm.reset.title'),
+        body: t(L, 'confirm.reset.body'),
+        confirmLabel: t(L, 'confirm.reset.ok'),
       });
       if (!ok) return;
     }
   }
-  state = { ...resetSampleState(), persisted: state.persisted };
+  state = { ...resetSampleState(L), persisted: state.persisted };
   ui.expanded.clear();
   ui.view = 'ledger';
   saveAndRender();
-  toast('已恢复示例愿望');
+  toast(t(L, 'toast.sampleRestored'));
+}
+
+function syncLangSwitch() {
+  if (!els.langSwitch) return;
+  $$('button[data-lang]', els.langSwitch).forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang()));
+  });
+}
+
+function setLanguage(nextLang) {
+  const locale = nextLang === 'en' ? 'en' : 'zh';
+  if (locale === lang()) return;
+  state.lang = locale;
+  if (state.decision) {
+    const decisionWish = state.wishes.find((w) => w.id === state.decision.wishId);
+    if (decisionWish) state.decision.title = displayWishTitle(decisionWish, locale);
+  }
+  applyI18n(locale);
+  syncLangSwitch();
+  saveAndRender();
+  if (els.wishDialog.open) {
+    els.wishDialogTitle.textContent = t(locale, ui.editingId ? 'wish.editTitle' : 'wish.newTitle');
+    els.wishSubmitBtn.textContent = t(locale, ui.editingId ? 'wish.submitSave' : 'wish.submitAdd');
+    updateWishPreview();
+  }
+  if (els.certDialog.open && ui.certResultId) openCertificate(ui.certResultId);
+  toast(t(locale, locale === 'en' ? 'toast.langEn' : 'toast.langZh'));
 }
 
 /* --------------------------------------------------------------------------
@@ -816,11 +895,17 @@ async function resetToSample() {
 els.headerAddBtn.addEventListener('click', () => openWishDialog());
 els.sideAddBtn.addEventListener('click', () => openWishDialog());
 
+els.langSwitch?.addEventListener('click', (event) => {
+  const btn = event.target.closest('button[data-lang]');
+  if (!btn) return;
+  setLanguage(btn.dataset.lang);
+});
+
 els.heroSampleBtn.addEventListener('click', () => {
   const allSample = state.wishes.length > 0 && state.wishes.every((w) => w.sample);
   if (allSample) {
     $('#verdict').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast('示例就在下面，试试改一改预算和优先级');
+    toast(t(lang(), 'toast.sampleHint'));
   } else {
     resetToSample();
   }
@@ -879,7 +964,14 @@ els.mysticReadout.addEventListener('click', (event) => {
   state.scenario.mysticNonce += 1;
   saveAndRender();
   const top = analysis.results[0];
-  if (top?.hexagram) toast(`再摇一卦：${top.hexagram.name} · ${top.hexagram.tierLabel}`);
+  if (top?.hexagram) {
+    toast(
+      t(lang(), 'toast.draw', {
+        name: top.hexagram.name,
+        tier: top.hexagram.tierLabel,
+      }),
+    );
+  }
 });
 
 els.resetSampleBtn.addEventListener('click', resetToSample);
@@ -995,7 +1087,7 @@ els.wishForm.addEventListener('submit', (event) => {
         sample: false,
       };
     }
-    message = `已更新：${draft.title}`;
+    message = t(lang(), 'toast.updated', { title: draft.title });
   } else {
     const id = `wish-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     state.wishes.push({
@@ -1004,7 +1096,7 @@ els.wishForm.addEventListener('submit', (event) => {
       createdAt: new Date().toISOString(),
       sample: false,
     });
-    message = `已加入愿望池：${draft.title}`;
+    message = t(lang(), 'toast.added', { title: draft.title });
   }
 
   const editedId = ui.editingId;
@@ -1040,10 +1132,13 @@ document.addEventListener('click', (event) => {
 });
 
 els.downloadCertBtn.addEventListener('click', async () => {
+  const L = lang();
   const result = analysis.results.find((r) => r.wish.id === ui.certResultId);
-  const name = result ? `Wish-List-裁决书-${result.wish.title.replace(/[\\/:*?"<>|]/g, '')}.png` : 'Wish-List-裁决书.png';
+  const base = `Wish-List-${L === 'en' ? 'verdict' : '裁决书'}`;
+  const safeTitle = result ? result.wish.title.replace(/[\\/:*?"<>|]/g, '').trim() : '';
+  const name = `${base}${safeTitle ? `-${safeTitle}` : ''}.png`;
   const ok = await downloadCanvas(els.certCanvas, name);
-  toast(ok ? '裁决书已保存为图片' : '生成图片失败，请再试一次');
+  toast(t(L, ok ? 'toast.savedImg' : 'toast.imgFail'));
 });
 
 // Backdrop click closes wish / certificate dialogs.
@@ -1057,9 +1152,11 @@ for (const dialog of [els.wishDialog, els.certDialog, els.copyDialog]) {
    Boot
    -------------------------------------------------------------------------- */
 
+applyI18n(lang());
+syncLangSwitch();
 render();
 window.requestAnimationFrame(() => document.body.classList.add('is-ready'));
 
 if (!state.persisted) {
-  window.setTimeout(() => toast('浏览器未开启本地存储，本次修改可能不会被保存'), 800);
+  window.setTimeout(() => toast(t(lang(), 'toast.storage')), 800);
 }

@@ -1,14 +1,14 @@
-export function fmtMoney(value) {
+export function fmtMoney(value, lang = 'zh') {
   const n = Math.round(Number(value) || 0);
-  return new Intl.NumberFormat('zh-CN').format(n);
+  return new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'zh-CN').format(n);
 }
 
-export function fmtPct(value) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '超预算';
+export function fmtPct(value, lang = 'zh') {
+  if (value === null || value === undefined || !Number.isFinite(value)) return lang === 'en' ? 'Over budget' : '超预算';
   return `${Math.round(value * 100)}%`;
 }
 
-export function fmtDate(iso, style = 'long') {
+export function fmtDate(iso, style = 'long', lang = 'zh') {
   const d = iso ? new Date(iso) : new Date();
   if (Number.isNaN(d.getTime())) return '';
   if (style === 'dots') {
@@ -17,7 +17,7 @@ export function fmtDate(iso, style = 'long') {
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}.${m}.${day}`;
   }
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'zh-CN', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

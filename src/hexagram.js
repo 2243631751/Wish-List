@@ -28,6 +28,16 @@ export const TIER_META = {
   [-3]: { label: '宜三思', mark: '三思' },
 };
 
+export const TIER_META_EN = {
+  3: { label: 'Supreme', mark: 'Great fortune' },
+  2: { label: 'Great', mark: 'Auspicious' },
+  1: { label: 'Good', mark: 'Mild luck' },
+  0: { label: 'Neutral', mark: 'Even' },
+  [-1]: { label: 'Slight caution', mark: 'Care' },
+  [-2]: { label: 'Caution', mark: 'Tread carefully' },
+  [-3]: { label: 'Pause & rethink', mark: 'Think twice' },
+};
+
 /** 六十四卦：u = 上卦，l = 下卦，tier = -3 ~ +3（乘 0.1 即天意分） */
 const TABLE = [
   ['乾为天', 'qian', 'qian', '天行健，君子以自强不息', 3],
@@ -96,6 +106,74 @@ const TABLE = [
   ['火水未济', 'li', 'kan', '未竟之事，尚有可为', 1],
 ];
 
+/** 通行本卦名与卦辞的英文释义（King Wen 顺序，一卦一组） */
+const TABLE_EN = [
+  ['The Creative', 'Heaven moves with strength; keep striving without rest.'],
+  ['The Receptive', 'Earth bears all things; steady devotion brings reward.'],
+  ['Difficulty at the Beginning', 'Beginnings are hard; what starts rough can still flourish.'],
+  ['Youthful Folly', 'Feeling your way; ask first, then move.'],
+  ['Waiting', 'Do not rush; good things need their season.'],
+  ['Conflict', 'Avoid needless disputes; a step back widens the road.'],
+  ['The Army', 'Plan before you act; many hands make a strong force.'],
+  ['Holding Together', 'Choose your people well; shared ground draws support.'],
+  ['The Taming Power of the Small', 'Small savings build; gather strength in quiet.'],
+  ['Treading', 'Walk as if on thin ice; caution keeps you whole.'],
+  ['Peace', 'Heaven and earth meet; things flow easily.'],
+  ['Standstill', 'The gate is shut; hold your ground rather than push.'],
+  ['Fellowship with Men', 'Shared purpose finds company; walk alongside others.'],
+  ['Possession in Great Measure', 'A full harvest; great gains are within reach.'],
+  ['Modesty', 'The modest gain more by yielding a step.'],
+  ['Enthusiasm', 'Ride the moment with joy; guard against excess.'],
+  ['Following', 'Follow the flow; adapt and move with the times.'],
+  ['Work on What Has Been Spoiled', 'Old troubles need tending; settle the ledger first.'],
+  ['Approach', 'Good things draw near; the view is brightening.'],
+  ['Contemplation', 'Look before you leap; observe, then choose.'],
+  ['Biting Through', 'Bite through the obstacle; decisive action clears the way.'],
+  ['Grace', 'A little polish is fine; true substance matters more.'],
+  ['Splitting Apart', 'Things are peeling away; conserve your core.'],
+  ['Return', 'A light returns; what was lost may come back.'],
+  ['Innocence', 'Act without scheming; let things take their natural course.'],
+  ['The Taming Power of the Great', 'Store up strength; great accumulation precedes great action.'],
+  ['The Corners of the Mouth', 'Feed yourself well; steady care sustains the long run.'],
+  ['Preponderance of the Great', 'Extraordinary times; act only within your strength.'],
+  ['The Abysmal', 'Peril upon peril; stay steady and do not panic.'],
+  ['The Clinging', 'Fire shines bright; hold to what is right and clear.'],
+  ['Influence', 'Mountain and lake connect; genuine feeling gets through.'],
+  ['Duration', 'What lasts endures by steady habit.'],
+  ['Retreat', 'A timely retreat is the smarter advance.'],
+  ['The Power of the Great', 'Momentum is strong; guard against arrogance.'],
+  ['Progress', 'The sun rises over the earth; steady progress upward.'],
+  ['The Darkening of the Light', 'Light hides underground; keep your spark out of sight.'],
+  ['The Family', 'A settled home is the root of outside success.'],
+  ['Opposition', 'Each holds one end of the rope; seek common ground.'],
+  ['Obstruction', 'The road ahead is blocked; take the longer way round.'],
+  ['Deliverance', 'Ice thaws; the knot loosens after the storm.'],
+  ['Decrease', 'Loss above, gain below; give something up to gain something.'],
+  ['Increase', 'Give upward, gain outward; generosity compounds.'],
+  ['Break-through', 'When the time comes, cut cleanly and decide.'],
+  ['Coming to Meet', 'An unexpected encounter; welcome it, but stay alert.'],
+  ['Gathering Together', 'Gather the right people; small pieces make a heap.'],
+  ['Pushing Upward', 'Step by step, small gains rise into height.'],
+  ['Oppression', 'Pressed but not broken; hold firm, then change.'],
+  ['The Well', 'A well feeds all who come; steady value outlasts fashion.'],
+  ['Revolution', 'Remove the stale, make room for the new.'],
+  ['The Cauldron', 'A new vessel for a new season; transform and build.'],
+  ['The Arousing', 'Thunder startles the hundred miles; stay calm in the shake-up.'],
+  ['Keeping Still', 'Stop where it is right to stop; be still as a mountain.'],
+  ['Development', 'Advance by degrees; slow steps carry you all the way.'],
+  ['The Marrying Maiden', 'Mixed fortune; think twice before rushing in.'],
+  ['Abundance', 'The peak is full; guard against decline from the top.'],
+  ['The Wanderer', 'A traveller far from home; settle down first.'],
+  ['The Gentle', 'Wind seeps in quietly; softness outlasts force.'],
+  ['The Joyous', 'Kindly words open doors; joy shows on your face.'],
+  ['Dispersion', 'Wind on water scatters and gathers again.'],
+  ['Limitation', 'Set limits; spend within your means.'],
+  ['Inner Truth', 'Sincerity at heart; what is honest finds a way.'],
+  ['Preponderance of the Small', 'Small steps are fine; postpone the grand gesture.'],
+  ['After Completion', 'The task is done; keeping it done is the harder part.'],
+  ['Before Completion', 'Unfinished business still has room to succeed.'],
+];
+
 export const HEXAGRAMS = TABLE.map(([name, upper, lower, phrase, tier], i) => ({
   index: i + 1,
   name,
@@ -105,6 +183,10 @@ export const HEXAGRAMS = TABLE.map(([name, upper, lower, phrase, tier], i) => ({
   tier,
   tierLabel: TIER_META[tier].label,
   tierMark: TIER_META[tier].mark,
+  nameEn: TABLE_EN[i][0],
+  phraseEn: TABLE_EN[i][1],
+  tierLabelEn: TIER_META_EN[tier].label,
+  tierMarkEn: TIER_META_EN[tier].mark,
   symbol: `${TRIGRAMS[upper].symbol}${TRIGRAMS[lower].symbol}`,
   nature: `${TRIGRAMS[upper].nature}${TRIGRAMS[lower].nature}`,
 }));
@@ -125,15 +207,25 @@ export function hashString(input) {
  * @param {string} seed
  * @returns {{index:number,name:string,upper:string,lower:string,phrase:string,tier:number,tierLabel:string,tierMark:string,symbol:string,nature:string,fortune:number,lines:boolean[]}}
  */
-export function drawHexagram(seed = '') {
+export function drawHexagram(seed = '', lang = 'zh') {
   const idx = hashString(seed) % HEXAGRAMS.length;
   const hex = HEXAGRAMS[idx];
   const lowerBits = TRIGRAMS[hex.lower].bits;
   const upperBits = TRIGRAMS[hex.upper].bits;
   // lines: 自下而上（初爻 → 上爻），true 为阳爻（实线）
   const lines = [...lowerBits, ...upperBits].map((b) => Boolean(b));
+  const localized =
+    lang === 'en'
+      ? {
+          ...hex,
+          name: hex.nameEn,
+          phrase: hex.phraseEn,
+          tierLabel: hex.tierLabelEn,
+          tierMark: hex.tierMarkEn,
+        }
+      : hex;
   return {
-    ...hex,
+    ...localized,
     fortune: hex.tier / 10,
     lines,
   };
