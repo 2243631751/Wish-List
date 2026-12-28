@@ -79,6 +79,13 @@ export function createInitialState(lang = 'zh') {
     wishes,
     compare: wishes.slice(0, 2).map((w) => w.id),
     decision: null,
+    divination: {
+      enabled: false,
+      consentVersion: null,
+      consentAt: null,
+      birth: null,
+      castAt: null,
+    },
     lang: lang === 'en' ? 'en' : 'zh',
   };
 }

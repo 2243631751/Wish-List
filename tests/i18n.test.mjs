@@ -70,7 +70,7 @@ test('静态 HTML 与 app.js 中引用的所有 i18n key 均存在', () => {
 
   const app = readFileSync(path.join(root, 'src/app.js'), 'utf8');
   const appKeys = new Set();
-  for (const m of app.matchAll(/['"]((?:ledger|compare|decision|wish|confirm|toast|copy|unit|pulse)\.[a-zA-Z0-9.]+)['"]/g)) {
+  for (const m of app.matchAll(/['"]((?:ledger|compare|decision|wish|confirm|toast|copy|unit|pulse|div)\.[a-zA-Z0-9.]+)['"]/g)) {
     appKeys.add(m[1]);
   }
   for (const kind of ['Money', 'Hours', 'Energy', 'PerHour']) appKeys.add(`compare.more${kind}`);

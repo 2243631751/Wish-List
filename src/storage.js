@@ -1,5 +1,6 @@
 import { normalizeResources, normalizeWish } from './ledger.js';
 import { createInitialState } from './sample-data.js';
+import { DIVINATION_TERMS_VERSION, normalizeBirth } from './divination.js';
 
 const STORAGE_KEY = 'wish-list:v2';
 const LEGACY_KEY = 'wish-list:v1';
@@ -43,6 +44,42 @@ function normalizeCompare(rawCompare, wishes, useDefault = true) {
   return list;
 }
 
+export function emptyDivination() {
+  return {
+    enabled: false,
+    consentVersion: null,
+    consentAt: null,
+    birth: null,
+    castAt: null,
+  };
+}
+
+function normalizeDivination(raw) {
+  if (!raw || typeof raw !== 'object' || raw.enabled !== true) return emptyDivination();
+  if (raw.consentVersion !== DIVINATION_TERMS_VERSION) return emptyDivination();
+  const consentAt = Number.isFinite(new Date(raw.consentAt || '').getTime())
+    ? new Date(raw.consentAt).toISOString()
+    : new Date().toISOString();
+  const base = {
+    enabled: true,
+    consentVersion: DIVINATION_TERMS_VERSION,
+    consentAt,
+    birth: null,
+    castAt: null,
+  };
+  const birth = normalizeBirth(raw.birth);
+  if (!birth.ok) return base;
+  const castAt =
+    raw.castAt && Number.isFinite(new Date(raw.castAt).getTime())
+      ? new Date(raw.castAt).toISOString()
+      : new Date().toISOString();
+  return {
+    ...base,
+    birth: birth.value,
+    castAt: birth.value.time ? raw.castAt && Number.isFinite(new Date(raw.castAt).getTime()) ? castAt : null : castAt,
+  };
+}
+
 function migrateLegacy(data, lang) {
   const wishes = (Array.isArray(data.wishes) ? data.wishes : []).map((w) =>
     normalizeWish({
@@ -62,6 +99,7 @@ function migrateLegacy(data, lang) {
     wishes,
     compare: wishes.slice(0, 2).map((w) => w.id),
     decision: normalizeDecision(data.decision, wishes),
+    divination: emptyDivination(),
     lang: data.lang === 'en' ? 'en' : lang,
   };
 }
@@ -84,6 +122,7 @@ export function loadState() {
         wishes,
         compare: normalizeCompare(data.compare, wishes, true),
         decision: normalizeDecision(data.decision, wishes),
+        divination: normalizeDivination(data.divination),
         lang: data.lang === 'en' ? 'en' : 'zh',
         persisted: true,
       };
@@ -117,6 +156,7 @@ export function saveState(state) {
         wishes: state.wishes,
         compare: Array.isArray(state.compare) ? state.compare.slice(0, 2) : [],
         decision: state.decision || null,
+        divination: normalizeDivination(state.divination),
         lang: state.lang === 'en' ? 'en' : 'zh',
       }),
     );

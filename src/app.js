@@ -14,9 +14,25 @@ import {
   displayWishTitle,
   displayWishNeed,
 } from './sample-data.js';
-import { loadState, saveState, resetSampleState } from './storage.js';
+import { loadState, saveState, resetSampleState, emptyDivination } from './storage.js';
 import { renderCertificate, downloadCanvas } from './poster.js';
 import { fmtMoney, fmtSignedMoney, fmtDate } from './format.js';
+import {
+  computeReading,
+  normalizeBirth,
+  todayBeijingIso,
+  DIVINATION_TERMS_VERSION,
+  TRIGRAMS,
+  ELEMENT_KEYS,
+  ELEMENTS_ZH,
+  ELEMENTS_EN,
+  STEMS,
+  STEMS_EN,
+  BRANCHES,
+  BRANCHES_EN,
+  ANIMALS_ZH,
+  ANIMALS_EN,
+} from './divination.js';
 
 let state = loadState();
 let analysis = analyzePool(state.wishes, state.resources, state.lang);
@@ -25,6 +41,8 @@ const ui = {
   decisionWishId: null,
   draftCategory: 'experience',
   coin: null,
+  termsExisting: false,
+  birthErrorKey: null,
 };
 
 const els = {
@@ -72,6 +90,17 @@ const els = {
   confirmTitle: document.getElementById('confirmTitle'),
   confirmBody: document.getElementById('confirmBody'),
   confirmOkBtn: document.getElementById('confirmOkBtn'),
+  oracleMount: document.getElementById('oracleMount'),
+  termsDialog: document.getElementById('divinationTermsDialog'),
+  consentCheck: document.getElementById('divinationConsentCheck'),
+  agreeBtn: document.getElementById('divinationAgreeBtn'),
+  termsDeclineBtn: document.getElementById('divinationTermsDeclineBtn'),
+  birthDialog: document.getElementById('divinationBirthDialog'),
+  birthForm: document.getElementById('divinationBirthForm'),
+  birthDate: document.getElementById('divinationBirthDate'),
+  birthTime: document.getElementById('divinationBirthTime'),
+  birthError: document.getElementById('divinationBirthError'),
+  birthSubmitBtn: document.getElementById('divinationBirthSubmitBtn'),
   toastStack: document.getElementById('toastStack'),
 };
 
@@ -509,6 +538,349 @@ function renderResults() {
     ${renderCompare()}`;
 }
 
+/* --------------------------------------------------------------------------
+   Optional oracle: consent-gated Four Pillars + Mei Hua hexagram
+   -------------------------------------------------------------------------- */
+
+const LUNAR_MONTH_ORD_EN = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'];
+const TRIGRAM_BY_NAME = Object.fromEntries(Object.values(TRIGRAMS).map((t) => [t.nameZh, t]));
+const BIRTH_ERROR_KEYS = {
+  required: 'div.birthErrorRequired',
+  invalid: 'div.birthErrorInvalid',
+  range: 'div.birthErrorRange',
+  future: 'div.birthErrorFuture',
+  time: 'div.birthErrorTime',
+};
+
+function elementLabel(index) {
+  return lang() === 'zh' ? ELEMENTS_ZH[index] : ELEMENTS_EN[index];
+}
+
+function hourLabel(branchIndex) {
+  return tr('div.hourName', {
+    branch: lang() === 'zh' ? BRANCHES[branchIndex] : BRANCHES_EN[branchIndex],
+  });
+}
+
+function trigramCaption(nameZh, withNature = false) {
+  const t = TRIGRAM_BY_NAME[nameZh];
+  if (!t) return nameZh;
+  if (lang() === 'zh') return withNature ? `${t.nameZh}（${t.natureZh}）` : `${t.nameZh} ${t.symbol}`;
+  return withNature ? `${t.nameEn} (${t.natureEn})` : `${t.nameEn} ${t.symbol}`;
+}
+
+function trigramRoleLabel(nameZh) {
+  const t = TRIGRAM_BY_NAME[nameZh];
+  if (!t) return nameZh;
+  return lang() === 'zh' ? `${t.nameZh} ${t.symbol}` : `${t.nameEn} ${t.symbol}`;
+}
+
+function oracleWheel() {
+  const glyphs = Object.values(TRIGRAMS)
+    .map((t, idx) => `<span class="oracle-glyph" style="--i:${idx}">${t.symbol}</span>`)
+    .join('');
+  return `<div class="oracle-wheel" aria-hidden="true">
+    <span class="oracle-ring"></span>
+    <span class="oracle-orbit"></span>
+    ${glyphs}
+    <span class="oracle-center">☯</span>
+  </div>`;
+}
+
+function renderOracleLocked() {
+  return `<article class="oracle-card oracle-lock" data-oracle-state="locked">
+    <div class="oracle-lock-copy">
+      <span class="oracle-badge is-off">${esc(tr('div.lockedBadge'))}</span>
+      <h3>${esc(tr('div.lockedTitle'))}</h3>
+      <p class="oracle-body">${esc(tr('div.lockedBody'))}</p>
+      <ul class="oracle-points">
+        <li>${esc(tr('div.lockedPoint1'))}</li>
+        <li>${esc(tr('div.lockedPoint2'))}</li>
+        <li>${esc(tr('div.lockedPoint3'))}</li>
+      </ul>
+      <div class="oracle-actions">
+        <button type="button" class="btn btn-cinnabar" data-action="oracle-open-terms">${esc(tr('div.openTerms'))}</button>
+      </div>
+    </div>
+    <div class="oracle-art">${oracleWheel()}</div>
+  </article>`;
+}
+
+function renderOracleReady() {
+  const consentAt = fmtDate(state.divination.consentAt, 'long', lang());
+  return `<article class="oracle-card oracle-ready" data-oracle-state="ready">
+    <div class="oracle-lock-copy">
+      <span class="oracle-badge is-on">${esc(tr('div.enabledBadge'))}</span>
+      <h3>${esc(tr('div.enabledTitle'))}</h3>
+      <p class="oracle-body">${esc(tr('div.enabledBody'))}</p>
+      <p class="oracle-consent">${esc(tr('div.consentRecorded', { date: consentAt }))}</p>
+      <div class="oracle-actions">
+        <button type="button" class="btn btn-cinnabar" data-action="oracle-fill-birth">${esc(tr('div.fillBirth'))}</button>
+        <button type="button" class="btn btn-ghost" data-action="oracle-open-terms">${esc(tr('div.viewTerms'))}</button>
+        <button type="button" class="btn btn-ghost-danger" data-action="oracle-off">${esc(tr('div.turnOff'))}</button>
+      </div>
+    </div>
+    <div class="oracle-art oracle-art-sm">${oracleWheel()}</div>
+  </article>`;
+}
+
+function renderHexLines(binary, movingLine = null) {
+  let html = '';
+  for (let pos = 6; pos >= 1; pos -= 1) {
+    const yang = binary[pos - 1] === '1';
+    const moving = movingLine === pos;
+    html += `<span class="hex-line ${yang ? 'is-yang' : 'is-yin'}${moving ? ' is-moving' : ''}"><b></b>${
+      yang ? '' : '<b></b>'
+    }</span>`;
+  }
+  return html;
+}
+
+function renderHexPanel(labelKey, hex, movingLine = null) {
+  const isZh = lang() === 'zh';
+  const name = isZh ? hex.fullNameZh : hex.nameEn;
+  const numberLine = isZh ? `第 ${hex.number} 卦` : `Hexagram ${hex.number}`;
+  const judgment = isZh ? hex.judgmentZh : hex.judgmentEn;
+  const trigramLine = tr('div.trigramSummary', {
+    upper: trigramCaption(hex.upperZh, true),
+    lower: trigramCaption(hex.lowerZh, true),
+  });
+  return `<article class="hex-panel${movingLine ? ' is-primary' : ''}">
+    <div class="hex-panel-head">
+      <span class="hex-panel-label">${esc(tr(labelKey))}</span>
+      <span class="hex-panel-number">${esc(numberLine)}</span>
+    </div>
+    <div class="hex-figure">
+      <span class="hex-symbol" aria-hidden="true">${hex.symbol}</span>
+      <div class="hex-lines" aria-hidden="true">${renderHexLines(hex.binary, movingLine)}</div>
+      <div class="hex-name-wrap">
+        <strong class="hex-name">${esc(name)}</strong>
+        <span class="hex-trigram-line">${esc(trigramLine)}</span>
+      </div>
+    </div>
+    <p class="hex-judgment"><span class="hex-judgment-label">${esc(tr('div.judgment'))}</span>${esc(judgment)}</p>
+  </article>`;
+}
+
+function renderBaziCard(bazi) {
+  const isZh = lang() === 'zh';
+  const lunar = bazi.lunar;
+  const yearGz = isZh
+    ? `${STEMS[lunar.yearStem]}${BRANCHES[lunar.yearBranch]}`
+    : `${STEMS_EN[lunar.yearStem]}-${BRANCHES_EN[lunar.yearBranch]}`;
+  const monthText = isZh
+    ? lunar.monthNameZh
+    : `${lunar.isLeap ? 'Leap ' : ''}${LUNAR_MONTH_ORD_EN[lunar.lunarMonth - 1]} month`;
+  const dayText = isZh ? lunar.dayNameZh : String(lunar.lunarDay);
+  const animal = isZh ? ANIMALS_ZH[lunar.yearBranch] : ANIMALS_EN[lunar.yearBranch];
+  const dateText = fmtDate(`${bazi.input.date}T12:00:00+08:00`, 'long', lang()) || bazi.input.date;
+  const lunarLine = tr('div.lunarLine', {
+    date: dateText,
+    year: yearGz,
+    month: monthText,
+    day: dayText,
+    animal,
+  });
+  const pillarDefs = [
+    ['year', 'div.yearPillar'],
+    ['month', 'div.monthPillar'],
+    ['day', 'div.dayPillar'],
+    ['hour', 'div.hourPillar'],
+  ];
+  const pillarsHtml = pillarDefs
+    .map(([key, labelKey]) => {
+      const p = bazi.pillars[key];
+      if (!p.known) {
+        return `<div class="pillar is-unknown">
+          <span class="pillar-label">${esc(tr(labelKey))}</span>
+          <strong class="pillar-gz">${esc(tr('div.hourUnknown'))}</strong>
+          <span class="pillar-el">—</span>
+          <span class="pillar-nayin">—</span>
+        </div>`;
+      }
+      const big = isZh ? p.ganZhiZh : p.ganZhiEn;
+      const naYin = isZh ? p.naYinZh : p.naYinEn;
+      return `<div class="pillar">
+        <span class="pillar-label">${esc(tr(labelKey))}</span>
+        <strong class="pillar-gz">${esc(big)}</strong>
+        <span class="pillar-el">${esc(elementLabel(p.stemElement))} · ${esc(elementLabel(p.branchElement))}</span>
+        <span class="pillar-nayin">${esc(tr('div.naYin', { value: naYin }))}</span>
+      </div>`;
+    })
+    .join('');
+  const dayMaster = isZh
+    ? { stem: bazi.dayMaster.stemZh, element: bazi.dayMaster.elementZh }
+    : { stem: bazi.dayMaster.stemEn, element: bazi.dayMaster.elementEn };
+  const masterChip = tr('div.dayMaster', dayMaster);
+  const meters = ELEMENT_KEYS.map((key) => {
+    const count = bazi.fiveElements[key];
+    const width = Math.max(0, Math.min(100, (count / 4) * 100));
+    return `<div class="el-row">
+      <span class="el-name">${esc(tr(`div.el.${key}`))}</span>
+      <span class="el-track"><i style="width:${width}%"></i></span>
+      <span class="el-count">${count}</span>
+    </div>`;
+  }).join('');
+  const missing = ELEMENT_KEYS.filter((key) => !bazi.fiveElements[key]).map((key) => tr(`div.el.${key}`));
+  const missingText = missing.length
+    ? tr('div.elementsMissing', { list: missing.join(isZh ? '、' : ', ') })
+    : tr('div.elementsComplete');
+  const notes = [
+    bazi.termBoundaryDay ? `<p class="oracle-note is-warn">${esc(tr('div.termBoundaryWarn'))}</p>` : '',
+    !bazi.hourKnown ? `<p class="oracle-note">${esc(tr('div.hourUnknownNote'))}</p>` : '',
+  ].join('');
+  return `<article class="bazi-card">
+    <div class="oracle-card-head">
+      <div>
+        <p class="section-kicker"><span class="sec-no">A</span><span>${esc(tr('div.baziKicker'))}</span></p>
+        <p class="lunar-line">${esc(lunarLine)}</p>
+      </div>
+      <span class="bazi-chip">${esc(masterChip)}</span>
+    </div>
+    <div class="pillars-grid">${pillarsHtml}</div>
+    <div class="elements-block">
+      <div class="elements-head">
+        <span class="elements-title">${esc(tr('div.fiveElements', { count: bazi.characterCount }))}</span>
+        <span class="elements-note">${esc(missingText)}</span>
+      </div>
+      <div class="elements-grid">${meters}</div>
+    </div>
+    ${notes}
+  </article>`;
+}
+
+function renderOracleReading(reading, d) {
+  const isZh = lang() === 'zh';
+  const hex = reading.hexagram;
+  const bazi = reading.bazi;
+  const n = hex.numbers;
+  const consentAt = fmtDate(d.consentAt, 'long', lang());
+  const recastBtn = d.birth.time
+    ? ''
+    : `<button type="button" class="btn btn-small btn-ghost" data-action="oracle-recast">${esc(tr('div.recast'))}</button>`;
+  const castFormula = tr('div.castFormula', {
+    yb: n.yearBranch,
+    m: n.month,
+    d: n.day,
+    upperSum: n.upperSum,
+    upper: trigramCaption(hex.trigrams.upper.nameZh),
+    hb: n.hourBranch,
+    lowerSum: n.lowerSum,
+    lower: trigramCaption(hex.trigrams.lower.nameZh),
+    moving: n.movingLine,
+  });
+  const fallbackLine = hex.hourFallback
+    ? `<p class="oracle-note is-warn">${esc(
+        tr('div.castHourFallback', { hour: hourLabel(hex.castHourBranch), num: n.hourBranch }),
+      )}</p>`
+    : '';
+  const tiYongLine = tr('div.tiYongLine', {
+    ti: trigramRoleLabel(hex.trigrams.ti.nameZh),
+    el: tr(`div.el.${hex.trigrams.ti.element}`),
+    yong: trigramRoleLabel(hex.trigrams.yong.nameZh),
+    el2: tr(`div.el.${hex.trigrams.yong.element}`),
+  });
+  const changedYongLine = tr('div.changedYongLine', {
+    yong: trigramRoleLabel(hex.trigrams.changedYong.nameZh),
+    el: tr(`div.el.${hex.trigrams.changedYong.element}`),
+  });
+  const relOriginal = tr(`div.rel.${hex.relations.original}`);
+  const relChanged = tr(`div.rel.${hex.relations.changed}`);
+  const trendOriginal = tr('div.trendOriginal', {
+    rel: relOriginal,
+    desc: tr(`div.relDesc.${hex.relations.original}`),
+  });
+  const trendChanged = tr('div.trendChanged', {
+    rel: relChanged,
+    desc: tr(`div.relDesc.${hex.relations.changed}`),
+  });
+  const movingLineLabel = isZh ? hex.movingLine.labelZh : hex.movingLine.labelEn;
+  const movingLineText = isZh ? hex.movingLine.textZh : hex.movingLine.textEn;
+
+  const decisionWish = state.decision ? state.wishes.find((w) => w.id === state.decision.wishId) : null;
+  const pair = (state.compare || []).map((id) => state.wishes.find((w) => w.id === id)).filter(Boolean);
+  let contextHtml = '';
+  if (decisionWish) {
+    contextHtml = `<p class="oracle-context">${esc(tr('div.contextDecision', { title: wishTitle(decisionWish) }))}</p>`;
+  } else if (pair.length === 2) {
+    contextHtml = `<p class="oracle-context">${esc(
+      tr('div.contextCompare', { a: wishTitle(pair[0]), b: wishTitle(pair[1]) }),
+    )}</p>`;
+  }
+
+  return `<div class="oracle-result" data-oracle-state="reading" data-hex-number="${hex.original.number}" data-hour-fallback="${hex.hourFallback}">
+    <div class="oracle-toolbar">
+      <div class="oracle-status">
+        <span class="oracle-badge is-on">${esc(tr('div.activeBadge'))}</span>
+        <span class="oracle-consent">${esc(tr('div.consentRecorded', { date: consentAt }))}</span>
+      </div>
+      <div class="oracle-actions">
+        ${recastBtn}
+        <button type="button" class="btn btn-small btn-ghost" data-action="oracle-fill-birth">${esc(tr('div.editBirth'))}</button>
+        <button type="button" class="btn btn-small btn-ghost" data-action="oracle-open-terms">${esc(tr('div.viewTerms'))}</button>
+        <button type="button" class="btn btn-small btn-ghost-danger" data-action="oracle-off">${esc(tr('div.turnOff'))}</button>
+      </div>
+    </div>
+    ${renderBaziCard(bazi)}
+    <article class="hex-card">
+      <div class="oracle-card-head">
+        <div>
+          <p class="section-kicker"><span class="sec-no">B</span><span>${esc(tr('div.hexKicker'))}</span></p>
+          <p class="method-note">${esc(tr('div.methodNote'))}</p>
+        </div>
+        <span class="oracle-badge is-quiet">${esc(tr('div.localOnly'))}</span>
+      </div>
+      <div class="cast-formula">
+        <p>${esc(castFormula)}</p>
+        ${fallbackLine}
+      </div>
+      <div class="hex-grid">
+        ${renderHexPanel('div.original', hex.original, hex.movingLine.position)}
+        ${renderHexPanel('div.mutual', hex.mutual)}
+        ${renderHexPanel('div.changed', hex.changed)}
+      </div>
+      <div class="moving-callout">
+        <span class="moving-kicker">${esc(tr('div.movingLine', { label: movingLineLabel }))}</span>
+        <p class="moving-text">${esc(movingLineText)}</p>
+      </div>
+      <div class="tiyong-block">
+        <div class="tiyong-roles">
+          <span class="role-chip"><small>${esc(tr('div.ti'))}</small><strong>${esc(tiYongLine)}</strong></span>
+          <span class="role-chip is-changed"><small>${esc(tr('div.changed'))}</small><strong>${esc(changedYongLine)}</strong></span>
+        </div>
+        <div class="tiyong-reading">
+          <p class="relation-line"><span class="relation-pill">${esc(relOriginal)}</span>${esc(trendOriginal)}</p>
+          <p class="relation-line"><span class="relation-pill is-secondary">${esc(relChanged)}</span>${esc(trendChanged)}</p>
+        </div>
+      </div>
+    </article>
+    <div class="oracle-foot">
+      ${contextHtml}
+      <p class="oracle-disclaimer">${esc(tr('div.disclaimer'))}</p>
+      <a class="oracle-back-link" href="#verdict">${esc(tr('div.backToLedger'))} <span aria-hidden="true">↑</span></a>
+    </div>
+  </div>`;
+}
+
+function renderDivination() {
+  if (!els.oracleMount) return;
+  const d = state.divination;
+  if (!d || d.enabled !== true) {
+    els.oracleMount.innerHTML = renderOracleLocked();
+    return;
+  }
+  if (!d.birth) {
+    els.oracleMount.innerHTML = renderOracleReady();
+    return;
+  }
+  const reading = computeReading(d.birth, d.castAt || new Date().toISOString());
+  if (!reading.ok) {
+    els.oracleMount.innerHTML = renderOracleReady();
+    return;
+  }
+  els.oracleMount.innerHTML = renderOracleReading(reading.value, d);
+}
+
 function paint({ staticCopy = false, syncControls = false } = {}) {
   if (staticCopy) applyI18n(lang());
   updateLangButtons();
@@ -517,6 +889,7 @@ function paint({ staticCopy = false, syncControls = false } = {}) {
   renderHero();
   renderPulse();
   renderResults();
+  renderDivination();
 }
 
 function onResourceChange(skip = null) {
@@ -742,6 +1115,74 @@ function flipCoin() {
   const side = coinFlip();
   ui.coin = { side, pairKey: `${aId}|${bId}` };
   renderResults();
+  renderDivination();
+}
+
+/* --------------------------------------------------------------------------
+   Oracle dialogs / consent gate
+   -------------------------------------------------------------------------- */
+
+function syncTermsDialog() {
+  const existing = Boolean(state.divination?.enabled);
+  ui.termsExisting = existing;
+  els.consentCheck.checked = existing;
+  els.consentCheck.disabled = existing;
+  els.agreeBtn.disabled = !existing;
+  els.agreeBtn.textContent = tr(existing ? 'div.termsDone' : 'div.termsAgree');
+  els.termsDeclineBtn.hidden = existing;
+}
+
+function openOracleTerms() {
+  syncTermsDialog();
+  if (!els.termsDialog.open) els.termsDialog.showModal();
+}
+
+function openBirthDialog() {
+  if (!state.divination?.enabled) {
+    openOracleTerms();
+    return;
+  }
+  const birth = state.divination.birth;
+  els.birthDate.max = todayBeijingIso();
+  els.birthDate.value = birth?.date || '';
+  els.birthTime.value = birth?.time || '';
+  ui.birthErrorKey = null;
+  els.birthError.hidden = true;
+  els.birthError.textContent = '';
+  if (!els.birthDialog.open) els.birthDialog.showModal();
+  setTimeout(() => els.birthDate.focus(), 30);
+}
+
+function showBirthError(key) {
+  ui.birthErrorKey = key;
+  els.birthError.textContent = tr(key);
+  els.birthError.hidden = false;
+}
+
+function recastOracle() {
+  if (!state.divination?.enabled || !state.divination.birth) return;
+  if (state.divination.birth.time) return;
+  state.divination = {
+    ...state.divination,
+    castAt: new Date().toISOString(),
+  };
+  saveState(state);
+  paint();
+  toast(tr('toast.divRecast'));
+}
+
+async function turnOffOracle() {
+  if (!state.divination?.enabled) return;
+  const ok = await askConfirm({
+    title: tr('confirm.divOff.title'),
+    body: tr('confirm.divOff.body'),
+    confirmLabel: tr('confirm.divOff.ok'),
+  });
+  if (!ok) return;
+  state.divination = emptyDivination();
+  saveState(state);
+  paint();
+  toast(tr('toast.divDisabled'));
 }
 
 function setLanguage(next) {
@@ -759,6 +1200,10 @@ function setLanguage(next) {
   if (els.certDialog.open) openCertificate();
   if (els.copyDialog.open) {
     els.copyText.value = state.decision ? buildDecisionRecordText(analysis, state.decision, lang()) : '';
+  }
+  if (els.termsDialog.open) syncTermsDialog();
+  if (els.birthDialog.open && ui.birthErrorKey && !els.birthError.hidden) {
+    els.birthError.textContent = tr(ui.birthErrorKey);
   }
   toast(tr(next === 'en' ? 'toast.langEn' : 'toast.langZh'));
 }
@@ -925,6 +1370,88 @@ function bindEvents() {
     if (dialog.id === 'confirmDialog') return;
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();
+    });
+  });
+
+  // Oracle consent gate: birth fields live in a separate dialog that can only open after consent.
+  if (els.oracleMount) {
+    els.oracleMount.addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'oracle-open-terms') openOracleTerms();
+      else if (action === 'oracle-fill-birth') openBirthDialog();
+      else if (action === 'oracle-off') await turnOffOracle();
+      else if (action === 'oracle-recast') recastOracle();
+    });
+  }
+
+  els.consentCheck.addEventListener('change', () => {
+    if (!ui.termsExisting) els.agreeBtn.disabled = !els.consentCheck.checked;
+  });
+
+  els.agreeBtn.addEventListener('click', () => {
+    if (ui.termsExisting) {
+      els.termsDialog.close();
+      return;
+    }
+    if (!els.consentCheck.checked) return;
+    state.divination = {
+      enabled: true,
+      consentVersion: DIVINATION_TERMS_VERSION,
+      consentAt: new Date().toISOString(),
+      birth: null,
+      castAt: null,
+    };
+    saveState(state);
+    els.termsDialog.close();
+    paint();
+    toast(tr('toast.divEnabled'));
+    openBirthDialog();
+  });
+
+  els.termsDialog.addEventListener('close', () => {
+    ui.termsExisting = false;
+    els.consentCheck.disabled = false;
+    els.consentCheck.checked = Boolean(state.divination?.enabled);
+    els.agreeBtn.disabled = !state.divination?.enabled;
+  });
+
+  els.birthForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!state.divination?.enabled) {
+      els.birthDialog.close();
+      openOracleTerms();
+      return;
+    }
+    const result = normalizeBirth({ date: els.birthDate.value, time: els.birthTime.value });
+    if (!result.ok) {
+      showBirthError(BIRTH_ERROR_KEYS[result.error] || 'div.birthErrorInvalid');
+      if (result.error === 'time') els.birthTime.focus();
+      else els.birthDate.focus();
+      return;
+    }
+    state.divination = {
+      ...state.divination,
+      birth: result.value,
+      castAt: new Date().toISOString(),
+    };
+    ui.birthErrorKey = null;
+    els.birthError.hidden = true;
+    els.birthDialog.close();
+    saveState(state);
+    paint();
+    toast(tr('toast.divBirthSaved'));
+    const section = document.getElementById('divination');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    section?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  });
+
+  [els.birthDate, els.birthTime].forEach((input) => {
+    input?.addEventListener('input', () => {
+      if (els.birthError.hidden) return;
+      els.birthError.hidden = true;
+      ui.birthErrorKey = null;
     });
   });
 }
