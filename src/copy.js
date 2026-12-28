@@ -10,19 +10,19 @@ export function normalizeLang(lang) {
 /** English titles for the built-in demo wishes (user-written wishes are never translated) */
 export const SAMPLE_TITLES_EN = {
   'sample-photography': 'Take an advanced photography course',
-  'sample-camping': 'A weekend camping trip with friends',
+  'sample-camping': 'A weekend camping trip with close friends',
   'sample-chair': 'Upgrade to an ergonomic chair',
-  'sample-laptop': 'Get a new laptop',
+  'sample-laptop': 'Replace an aging laptop',
   'sample-aurora': 'See the northern lights in Iceland',
 };
 
-/** English needs for the built-in demo wishes */
+/** English probes for the built-in demo wishes */
 export const SAMPLE_NEEDS_EN = {
-  'sample-photography': 'Turn snapshots into photos I am proud to show',
-  'sample-camping': 'An unhurried shared memory with close friends',
-  'sample-chair': 'Eight hours a day at a desk without my back complaining',
-  'sample-laptop': 'Battery and lag are starting to get in the way of work',
-  'sample-aurora': 'One long trip that truly pulls me out of routine',
+  'sample-photography': 'Take one ¥99 trial class first and ask about make-up classes',
+  'sample-camping': 'Propose a weekend in the group chat and confirm three friends can come',
+  'sample-chair': 'Sit in one for 30 minutes at a store, or borrow a friend’s for a week',
+  'sample-laptop': 'Check the old battery replacement price, or borrow a spare for a week',
+  'sample-aurora': 'Check visa and refund rules first, and price a route under ¥20,000',
 };
 
 export function displayWishTitle(wish, lang = 'zh') {
@@ -30,6 +30,19 @@ export function displayWishTitle(wish, lang = 'zh') {
     return SAMPLE_TITLES_EN[wish.id];
   }
   return wish?.title || '';
+}
+
+/** Translate a frozen decision snapshot title for the built-in demo wishes; user-written titles stay as typed. */
+export function displayFrozenTitle(wishId, title, lang = 'zh') {
+  if (lang === 'en' && SAMPLE_TITLES_EN[wishId]) return SAMPLE_TITLES_EN[wishId];
+  return title || '';
+}
+
+export function displayWishProbe(wish, lang = 'zh') {
+  if (lang === 'en' && wish && wish.sample && SAMPLE_NEEDS_EN[wish.id]) {
+    return SAMPLE_NEEDS_EN[wish.id];
+  }
+  return wish?.probe || '';
 }
 
 export function displayWishNeed(wish, lang = 'zh') {

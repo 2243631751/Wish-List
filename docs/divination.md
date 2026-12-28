@@ -13,7 +13,7 @@
 1. **默认关闭**：首次打开、旧存档升级、损坏存档回退时，`state.divination.enabled` 都是 `false`；未开启时页面只显示一张锁定说明卡，**不出现任何出生信息输入框**。
 2. **先读条款，再勾选同意**：点击「查看条款并开启」会弹出五项条款（性质与边界、排盘与推演规则、数据与隐私、自愿开启与撤回、年龄与责任）。未勾选同意前，「同意并开启」按钮始终禁用；关闭或点「不同意，保持关闭」不会改变任何状态。
 3. **同意后才填生辰**：同意后先写入 `consentVersion: '1.0'` 与 `consentAt`（此时 `birth` 仍为 `null`），再自动弹出出生信息弹窗。用户取消填表时停留在「已开启、待填写生辰」状态，不会保存任何生辰数据。
-4. **只存本机，可一键撤回**：出生日期与可选时间只保存在当前浏览器的 `localStorage`（key `wish-list:v2`），不上传、不追踪、不用于训练；不询问姓名、性别或联系方式。点「关闭并清除」需二次确认，确认后 `enabled`、`consentVersion`、`consentAt`、`birth`、`castAt` 全部清空，刷新后仍保持关闭。
+4. **只存本机，可一键撤回**：出生日期与可选时间只保存在当前浏览器的 `localStorage`（key `wish-list:v3`），不上传、不追踪、不用于训练；不询问姓名、性别或联系方式。点「关闭并清除」需二次确认，确认后 `enabled`、`consentVersion`、`consentAt`、`birth`、`castAt` 全部清空，刷新后仍保持关闭。
 
 ```mermaid
 flowchart TD
@@ -212,27 +212,23 @@ flowchart TD
 ### 8.1 单元测试
 
 - `tests/divination.test.mjs`（8 项）：农历春节/闰月/边界、出生信息校验、四柱已知案例（含立春与子初换日）、时辰不详三柱与节气交界日、梅花易数已知卦例、时支补足与重问、64 卦数据完整性、错误输入返回错误对象。
-- `tests/storage.test.mjs`（8 项）：默认关闭、旧 v2 存档回退、篡改同意版本回退并清除生辰、有效同意与生辰保留、非法生辰仅保留同意态、关闭保存丢弃残留生辰、时辰不详补 `castAt`、v1 迁移后问卦默认关闭。
-- `tests/i18n.test.mjs`（5 项）：中英 key 对齐、静态 HTML 与 app.js 的 `div.*` key 覆盖、格式本地化等。
-- 全量 `npm test`：**31 / 31 通过**。
+- `tests/storage.test.mjs`（9 项，v3）：空存储示例、v3 往返、损坏回退、归一化、v2 / v1 迁移、v3 优先于旧 key、问卦隐私闸门、独立示例副本。
+- `tests/i18n.test.mjs`（7 项）：v3 中英 key 对齐、变量一致、`translateV3` 回退、静态 HTML 与 app.js key 覆盖、旧版问卦字典、示例文案与本地化。
+- 全量 `npm test`：**45 / 45 通过**（v3 还包含 `tests/decision.test.mjs` 16 项与 `tests/poster.test.mjs` 5 项）。
 
 ### 8.2 真实浏览器验收（Edge headless，1440 px + 390 px）
 
-`scripts/.capture/verify-oracle.mjs` 共 27 项断言，覆盖：
+本地验收脚本 `scripts/.capture/verify-v3.mjs`（开发用，已 gitignore）在 v3 全流程中覆盖问卦链路，共 **95 项断言全部通过、0 控制台错误**，其中问卦相关：
 
 1. 默认关闭、无出生输入框、`localStorage` 无生辰；
-2. 条款弹窗 5 条、未勾选时禁用、拒绝/关闭保持关闭；
-3. 同意后仅存同意版本与时间、自动弹出出生弹窗；
-4. 出生日期必填 / 范围 / 未来日期校验；
-5. `2000-01-01 12:00` 全链路：四柱、农历、五行、纳音、本卦/互卦/变卦、动爻、体用与上下文；
-6. 时辰不详：三柱、缺失时柱、提示、时支补足与重问更新时间；
-7. 已开启查看条款只读且「不同意」按钮不可见；
-8. 英文模式界面、条款、出生弹窗与结果卡无中文残留；
-9. 刷新后同意状态、生辰与结果保留；
-10. 390 px 移动端英文/中文阅读态与条款弹窗适配；
-11. 关闭并清除：取消保留、确认后存档无生辰、刷新仍关闭；
-12. 篡改本地存档（无有效同意版本）自动回退关闭；
-13. 全程零外部网络请求、零控制台错误、零失败请求。
+2. 条款弹窗 5 条、未勾选时禁用、同意前无法打开出生弹窗；
+3. 同意后才打开出生弹窗，填写前存档只有授权、没有生辰；
+4. 出生日期 `1998-05-20`、时间 `08:30` → 四柱 `戊寅 / 丁巳 / 丁卯 / 甲辰`、日主丁火、五行明字缺金水、三张卦象卡渲染；
+5. 问卦结果不参与选择模型：不泄漏已签合约标题，不修改账本数值；
+6. 刷新后同意状态、生辰与结果保留；
+7. 关闭并清除、篡改同意版本后回退关闭、v2 旧存档迁移且保留授权行为由单元测试覆盖；
+8. 英文模式问卦字典无中文残留由 `tests/i18n.test.mjs` 静态校验覆盖；
+9. 独立 `verify-oracle.mjs` 保留为问卦细项回归脚本（本地开发用，已 gitignore）。
 
 ---
 
@@ -246,8 +242,6 @@ flowchart TD
 
 ## 10. 效果图
 
-- 锁定与条款门槛：`docs/showcase/zh-oracle-locked.svg`、`docs/showcase/zh-oracle-terms.svg`、`docs/showcase/zh-oracle-birth.svg`
-- 中文结果长图：`docs/showcase/zh-oracle-reading.svg`；卦象细节：`docs/showcase/zh-oracle-hex.svg`
-- 英文结果长图：`docs/showcase/en-oracle-reading.svg`
-- 移动端：`docs/showcase/zh-mobile-oracle-reading.svg`
-- Zine 动效与静态海报：`docs/zine-oracle.svg`、`docs/zine-oracle-poster.svg`
+- 锁定与条款门槛：`docs/showcase/zh-v3-oracle-locked.svg`、`docs/showcase/zh-v3-oracle-terms.svg`、`docs/showcase/zh-v3-oracle-birth.svg`
+- 中文结果长图：`docs/showcase/zh-v3-oracle-reading.svg`
+- 主界面与决策舱的最新实拍见仓库根目录 [`README.md`](../README.md#showcase)

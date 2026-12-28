@@ -3,10 +3,9 @@
    -------------------------------------------------------------------------- */
 
 .divination {
-  max-width: var(--maxw);
-  margin: 0 auto;
-  padding: clamp(46px, 5.5vw, 76px) var(--gutter) clamp(52px, 5.5vw, 76px);
-  border-top: 1px solid var(--line-strong);
+  margin: 0;
+  padding: 0;
+  border-top: 0;
 }
 
 .divination-head {
