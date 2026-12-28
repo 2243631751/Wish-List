@@ -2,7 +2,7 @@
   "name": "wish-list",
   "version": "3.0.0",
   "private": true,
-  "description": "Wish List v3 · First-Principles Decision Deck — beat choice paralysis in minutes: count real money, hours and energy, filter by hard constraints, run a binary duel, and sign a decision contract with a probe, kill signal and review date. No fake scores, no prediction. Local-first, bilingual (中文 / English), with an optional, off-by-default Bazi + Mei Hua Yi Shu oracle.",
+  "description": "Wish List v3 · First-principles Decision Deck / 选择困难决策舱 — beat choice paralysis in minutes: count real money, hours and energy, filter by hard constraints, run a binary duel, and sign a decision contract with a probe, kill signal and review date. No fake scores, no prediction. Local-first, bilingual (中文 / English), with an optional, off-by-default Bazi + Mei Hua Yi Shu oracle.",
   "keywords": [
     "wish-list",
     "decision-making",

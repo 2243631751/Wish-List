@@ -1,12 +1,12 @@
 <div align="center">
 
-# Wish List v3 · 第一性原理决策舱
+# Wish List v3 · First-principles Decision Deck / 选择困难决策舱
 
 **别再加权。让约束替你选。**  
 *Stop weighting. Let constraints choose.*
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-online-cf3b22?style=flat-square)](https://2243631751.github.io/Wish-List/)
-[![Version](https://img.shields.io/badge/version-3.0.0-cf3b22?style=flat-square)](https://github.com/2243631751/Wish-List/releases)
+[![Version](https://img.shields.io/badge/version-3.0.0-cf3b22?style=flat-square)](https://github.com/2243631751/Wish-List/releases/tag/v3.0.0)
 [![Tests](https://img.shields.io/badge/tests-45%20passing-2d5447?style=flat-square)](#testing)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-2d5447?style=flat-square)](#quick-start)
 [![Bilingual](https://img.shields.io/badge/UI-ZH%20%7C%20EN-b3862d?style=flat-square)](#bilingual)
@@ -43,7 +43,7 @@
 
 ### English in one paragraph
 
-**Wish List v3** is a zero-dependency, local-first first-principles decision deck for people who want too many things at once. Instead of forcing subjective factors into a fake-precise 0–10 score, it runs a four-step loop: **constraints** (spendable money = budget − safety reserve, hours, energy) → **cut** what cannot fit (feasibility, gap, dominance hints) → **duel** (a king-of-the-hill bracket that turns N feasible candidates into exactly N−1 A/B choices, with money/time/energy deltas, hourly-rate differences, post-choice opportunity cost and a coin tie-breaker) → **contract** (probe-first or commit, kill signal, review date, frozen snapshot, review log, and an exportable 1080 × 1440 contract poster). An **optional oracle is off by default**: after explicit consent to the terms, enter a birth date (time optional) to cast Four Pillars (Bazi) and a classical *Mei Hua Yi Shu* year–month–day–hour reading — it never scores, never changes numbers, and never leaves your browser. Full **Chinese / English** UI, no account, no backend, no build step, no `npm install`.
+**Wish List v3** is a zero-dependency, local-first **First-principles Decision Deck** for people who want too many things at once. Instead of forcing subjective factors into a fake-precise 0–10 score, it runs a four-step loop: **constraints** (spendable money = budget − safety reserve, hours, energy) → **cut** what cannot fit (feasibility, gap, dominance hints) → **duel** (a king-of-the-hill bracket that turns N feasible candidates into exactly N−1 A/B choices, with money/time/energy deltas, hourly-rate differences, post-choice opportunity cost and a coin tie-breaker) → **contract** (probe-first or commit, kill signal, review date, frozen snapshot, review log, and an exportable 1080 × 1440 contract poster). An **optional oracle is off by default**: after explicit consent to the terms, enter a birth date (time optional) to cast Four Pillars (Bazi) and a classical *Mei Hua Yi Shu* year–month–day–hour reading — it never scores, never changes numbers, and never leaves your browser. Full **Chinese / English** UI, no account, no backend, no build step, no `npm install`.
 
 完整公式、状态机与 API 见 [`docs/decision-model.md`](docs/decision-model.md)。
 
