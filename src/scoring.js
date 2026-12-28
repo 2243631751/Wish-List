@@ -166,7 +166,7 @@ export function normalizeWish(input = {}) {
     price: Math.max(0, Math.round(asNumber(input.price, 0))),
     joy: clamp(Math.round(asNumber(input.joy, 7)), 1, 10),
     lasting: clamp(Math.round(asNumber(input.lasting, 7)), 1, 10),
-    ease: clamp(Math.round(asNumber(input.ease, 7)), 7, 10),
+    ease: clamp(Math.round(asNumber(input.ease, 7)), 1, 10),
     alignment: clamp(Math.round(asNumber(input.alignment, 7)), 1, 10),
     expiring: EXPIRING[input.expiring] ? input.expiring : 'open',
     createdAt: input.createdAt || new Date(0).toISOString(),
