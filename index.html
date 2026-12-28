@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#f4efe4">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/oracle.css">
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
@@ -23,7 +24,8 @@
     <nav class="mast-nav" aria-label="页面导航" data-i18n-attr="aria-label:nav.aria">
       <a href="#pool" data-i18n-html="nav.pool"><span>01</span>资源盘</a>
       <a href="#verdict" data-i18n-html="nav.verdict"><span>02</span>取舍桌</a>
-      <a href="#method" data-i18n-html="nav.method"><span>03</span>为什么这样想</a>
+      <a href="#divination" data-i18n-html="nav.divination"><span>03</span>问卦</a>
+      <a href="#method" data-i18n-html="nav.method"><span>04</span>为什么这样想</a>
     </nav>
     <div class="mast-actions">
       <div class="lang-switch" id="langSwitch" role="group" aria-label="语言 / Language" data-i18n-attr="aria-label:lang.aria">
@@ -164,8 +166,17 @@
       </section>
     </section>
 
+    <section class="divination" id="divination" aria-labelledby="divination-title" aria-label="可选问卦" data-i18n-attr="aria-label:div.sectionAria">
+      <div class="section-kicker"><span class="sec-no">03</span><span data-i18n="div.kicker">可选 · 问卦</span></div>
+      <div class="divination-head">
+        <h2 id="divination-title" data-i18n="div.title">给取舍，换一个古老的视角。</h2>
+        <p data-i18n="div.lede">不替你决定，只按传统规则排盘起卦，当作另一面镜子。默认关闭；开启前先读条款，生辰只留本机。</p>
+      </div>
+      <div class="oracle-mount" id="oracleMount"></div>
+    </section>
+
     <section class="method" id="method" aria-labelledby="method-title">
-      <div class="section-kicker"><span class="sec-no">03</span><span>WHY THIS WAY</span></div>
+      <div class="section-kicker"><span class="sec-no">04</span><span>WHY THIS WAY</span></div>
       <div class="method-head">
         <h2 id="method-title" data-i18n="method.title">选择难，不是因为你不会算分。</h2>
         <p data-i18n="method.lede">是因为每个选项都在回应不同的需要，而钱、时间、精力只有一份。我们不再把「当下快乐、三个月后、省心、目标契合」压成 1–10 分——那只是看起来精确。这里只把三笔实账摊开。</p>
@@ -379,6 +390,86 @@
         <button type="button" class="btn btn-cinnabar" data-close="copyDialog" data-i18n="copy.done">好了</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- 问卦条款：必须先阅读并勾选同意，才会出现出生信息表单 -->
+  <dialog class="modal modal-terms" id="divinationTermsDialog" aria-labelledby="divinationTermsTitle">
+    <div class="modal-card terms-card">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker"><span class="sec-no">TERMS</span><span data-i18n="div.termsKicker">默认关闭 · 由你决定</span></div>
+          <h2 id="divinationTermsTitle" data-i18n="div.termsTitle">开启问卦前，请先读这几条</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close="divinationTermsDialog" aria-label="关闭" data-i18n-attr="aria-label:dialog.close">✕</button>
+      </div>
+      <div class="modal-body terms-body">
+        <p class="terms-lede" data-i18n="div.termsLede">同意之后，才会显示出生信息表单。你可以随时关闭并清除；不同意则保持关闭。</p>
+        <ol class="terms-list">
+          <li>
+            <h3 data-i18n="div.term1Title">1 · 性质与边界</h3>
+            <p data-i18n="div.term1Body">问卦是传统文化与娱乐参考，不是科学预测，不能替代投资、医疗、法律、婚恋、职业等专业意见。重大决定请回到事实与你的价值排序。</p>
+          </li>
+          <li>
+            <h3 data-i18n="div.term2Title">2 · 排盘与推演规则</h3>
+            <p data-i18n="div.term2Body">按北京时间（UTC+8，不校正历史夏令时）把公历出生日期换算成农历与四柱：年柱以立春为界，月柱按十二节令，日柱子初（23:00）换日，时柱用五鼠遁；五行只统计四柱明字，纳音按六十甲子。节气时刻由太阳视黄经近似推算，交界时辰请以专业万年历复核。卜算采用《梅花易数》年月日时起卦：年支数加农历月、日取上卦，再加时支数取下卦，总数取动爻；推本卦、互卦、变卦，以体用五行生克解读。未填出生时辰时，只排三柱，起卦时支取问卦时刻并明确标注。</p>
+          </li>
+          <li>
+            <h3 data-i18n="div.term3Title">3 · 数据与隐私</h3>
+            <p data-i18n="div.term3Body">出生日期与可选时间只保存在当前浏览器的本地存储（localStorage），不上传、不追踪、不用于训练。不询问姓名、性别或联系方式。你可以随时关闭并清除；清除浏览器数据也会一并删除。公用设备请注意。</p>
+          </li>
+          <li>
+            <h3 data-i18n="div.term4Title">4 · 自愿开启与撤回</h3>
+            <p data-i18n="div.term4Body">本功能默认关闭。未勾选同意前不会出现出生信息输入框，也不会保存生辰数据。同意后可随时撤回；撤回会关闭问卦并清除本机保存的生辰与起卦时间。</p>
+          </li>
+          <li>
+            <h3 data-i18n="div.term5Title">5 · 年龄与责任</h3>
+            <p data-i18n="div.term5Body">未成年人请在监护人知情下使用。问卦结果仅供参考，你依据结果作出的任何决定由自己负责。</p>
+          </li>
+        </ol>
+        <label class="consent-check" for="divinationConsentCheck">
+          <input type="checkbox" id="divinationConsentCheck">
+          <span data-i18n="div.consentLabel">我已阅读并同意以上条款，自愿开启问卦功能</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-text" id="divinationTermsDeclineBtn" data-close="divinationTermsDialog" data-i18n="div.termsDecline">不同意，保持关闭</button>
+        <button type="button" class="btn btn-cinnabar" id="divinationAgreeBtn" disabled data-i18n="div.termsAgree">同意并开启</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 问卦出生信息：只有同意条款后才允许打开 -->
+  <dialog class="modal modal-birth" id="divinationBirthDialog" aria-labelledby="divinationBirthTitle">
+    <form class="modal-card birth-form" id="divinationBirthForm" novalidate>
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker"><span class="sec-no">BIRTH</span><span data-i18n="div.birthKicker">仅在同意条款后填写</span></div>
+          <h2 id="divinationBirthTitle" data-i18n="div.birthTitle">填写出生信息</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close="divinationBirthDialog" aria-label="关闭" data-i18n-attr="aria-label:dialog.close">✕</button>
+      </div>
+      <div class="modal-body birth-body">
+        <p class="birth-lede" data-i18n="div.birthLede">请填写公历出生日期；出生时间可留空，结果会明确标注「时辰不详」。所有内容只保存在本机。</p>
+        <div class="form-row form-row-2">
+          <div class="field">
+            <label class="field-label" for="divinationBirthDate" data-i18n="div.birthDateLabel">公历出生日期</label>
+            <input id="divinationBirthDate" class="text-input" type="date" min="1900-01-31" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="divinationBirthTime" data-i18n="div.birthTimeLabel">出生时间（可选）</label>
+            <input id="divinationBirthTime" class="text-input" type="time">
+          </div>
+        </div>
+        <p class="field-hint" data-i18n="div.birthTimeHint">尽量精确到小时；不确定就留空。日柱按子初（23:00）换日，年柱、月柱按北京时间（UTC+8）的节气交接。</p>
+        <p class="birth-note" data-i18n="div.birthUnknownNote">未填时辰：只排年、月、日三柱；起卦时以「问卦时刻」的时支补足，并在结果中标注。</p>
+        <p class="field-error" id="divinationBirthError" role="alert" hidden></p>
+        <p class="birth-privacy"><span aria-hidden="true">●</span><span data-i18n="div.birthPrivacy">不会询问姓名、性别或联系方式。</span></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-text" data-close="divinationBirthDialog" data-i18n="div.birthCancel">先不填</button>
+        <button type="submit" class="btn btn-cinnabar" id="divinationBirthSubmitBtn" data-i18n="div.birthSubmit">开始排盘起卦</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- 确认弹窗 -->
