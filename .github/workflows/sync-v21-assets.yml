@@ -14,54 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download and commit v2.1 files
+      - name: Probe CDN
         run: |
-          set -euo pipefail
-          mkdir -p src styles tests docs docs/showcase
-          curl -fsSL --retry 3 -o "src/app.js" "https://aka.doubaocdn.com/s/xUurAbpDWD"
-          curl -fsSL --retry 3 -o "src/copy.js" "https://aka.doubaocdn.com/s/uxy3xBHvs6"
-          curl -fsSL --retry 3 -o "src/divination.js" "https://aka.doubaocdn.com/s/TBUlqaXm6T"
-          curl -fsSL --retry 3 -o "src/format.js" "https://aka.doubaocdn.com/s/3nNvZUYFs4"
-          curl -fsSL --retry 3 -o "src/i18n.js" "https://aka.doubaocdn.com/s/Hl6cUIIQ5v"
-          curl -fsSL --retry 3 -o "src/iching-data.js" "https://aka.doubaocdn.com/s/KWHi2Cs0J4"
-          curl -fsSL --retry 3 -o "src/ledger.js" "https://aka.doubaocdn.com/s/Tbm3zqjZx6"
-          curl -fsSL --retry 3 -o "src/poster.js" "https://aka.doubaocdn.com/s/VMJejIzCg3"
-          curl -fsSL --retry 3 -o "src/sample-data.js" "https://aka.doubaocdn.com/s/VlqI6WdyDB"
-          curl -fsSL --retry 3 -o "src/storage.js" "https://aka.doubaocdn.com/s/Or76oMR3JY"
-          curl -fsSL --retry 3 -o "styles/main.css" "https://aka.doubaocdn.com/s/7qkSBkM6CX"
-          curl -fsSL --retry 3 -o "styles/oracle.css" "https://aka.doubaocdn.com/s/s1o8n0V80K"
-          curl -fsSL --retry 3 -o "tests/divination.test.mjs" "https://aka.doubaocdn.com/s/x6CLYLVoON"
-          curl -fsSL --retry 3 -o "tests/i18n.test.mjs" "https://aka.doubaocdn.com/s/jk1xierT0J"
-          curl -fsSL --retry 3 -o "tests/ledger.test.mjs" "https://aka.doubaocdn.com/s/lsz0UY5FWH"
-          curl -fsSL --retry 3 -o "tests/storage.test.mjs" "https://aka.doubaocdn.com/s/WJbSr9xpMl"
-          curl -fsSL --retry 3 -o "docs/divination.md" "https://aka.doubaocdn.com/s/VDbFA8dXbO"
-          curl -fsSL --retry 3 -o "docs/ledger.md" "https://aka.doubaocdn.com/s/8nRDyvl9vx"
-          curl -fsSL --retry 3 -o "docs/zine-oracle.svg" "https://aka.doubaocdn.com/s/khpN38G8iz"
-          curl -fsSL --retry 3 -o "docs/zine-oracle-poster.svg" "https://aka.doubaocdn.com/s/jErnVgzgGg"
-          curl -fsSL --retry 3 -o "docs/showcase/en-certificate.svg" "https://aka.doubaocdn.com/s/kkr9wLrEVc"
-          curl -fsSL --retry 3 -o "docs/showcase/en-compare.svg" "https://aka.doubaocdn.com/s/VlcTjTsDe9"
-          curl -fsSL --retry 3 -o "docs/showcase/en-home.svg" "https://aka.doubaocdn.com/s/5llBqdTU5p"
-          curl -fsSL --retry 3 -o "docs/showcase/en-ledger.svg" "https://aka.doubaocdn.com/s/YeuVUVVujv"
-          curl -fsSL --retry 3 -o "docs/showcase/en-mobile-home.svg" "https://aka.doubaocdn.com/s/qBJb7rswN8"
-          curl -fsSL --retry 3 -o "docs/showcase/en-oracle-reading.svg" "https://aka.doubaocdn.com/s/NakYfM5NXw"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-certificate.svg" "https://aka.doubaocdn.com/s/ePjat5lJnM"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-compare.svg" "https://aka.doubaocdn.com/s/ifBA4DWeWl"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-home.svg" "https://aka.doubaocdn.com/s/3FxJtsZGk7"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-ledger.svg" "https://aka.doubaocdn.com/s/Hxkauv9JLS"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-mobile-home.svg" "https://aka.doubaocdn.com/s/yEcs8Boj9h"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-mobile-oracle-reading.svg" "https://aka.doubaocdn.com/s/0iQTUnKQSg"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-mobile-wish-dialog.svg" "https://aka.doubaocdn.com/s/pVXVsCuWNj"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-oracle-birth.svg" "https://aka.doubaocdn.com/s/XS1JXVx5Tv"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-oracle-hex.svg" "https://aka.doubaocdn.com/s/zVzflXB2QA"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-oracle-locked.svg" "https://aka.doubaocdn.com/s/17UNiutEG1"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-oracle-reading.svg" "https://aka.doubaocdn.com/s/hIw7e6bvnw"
-          curl -fsSL --retry 3 -o "docs/showcase/zh-oracle-terms.svg" "https://aka.doubaocdn.com/s/REfMV4K4Qc"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "feat: add v2.1 oracle, bilingual UI, tests and showcase assets"
-            git push
-          fi
+          set -x
+          curl -4 -L -v --connect-timeout 15 --max-time 30 -o probe.js "https://aka.doubaocdn.com/s/xUurAbpDWD" || echo "curl_exit=$?"
+          ls -l probe.js || true
+          head -c 80 probe.js || true
+          echo
