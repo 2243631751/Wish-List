@@ -36,6 +36,8 @@ function installStorage(initial = {}) {
 }
 
 beforeEach(() => {
+  // Pin the simulated browser language so `loadState()` is deterministic on CI (Node exposes navigator.language).
+  Object.defineProperty(globalThis, 'navigator', { value: { language: 'zh-CN' }, configurable: true });
   installStorage();
 });
 
