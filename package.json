@@ -1,0 +1,13 @@
+{
+  "name": "wish-list",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wish List · 只选一个的愿望裁决所 —— 结合心理学、行为经济学与一点点玄学，给你的愿望打分、排序、讲道理。",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check src/app.js && node --check src/scoring.js && node --check src/hexagram.js && node --check src/poster.js && node --check server.mjs"
+  },
+  "license": "MIT"
+}
